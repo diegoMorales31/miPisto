@@ -1,0 +1,91 @@
+/** Shapes returned by the Spring Boot API (see com.myxpends.dto). Amounts arrive as JSON numbers. */
+
+export type YearMonth = string // "2026-11"
+
+export interface Transaction {
+  id: number
+  bookingDate: string // "2026-11-03"
+  description: string
+  merchant: string | null
+  amount: number // negative = money out
+  currency: string
+  categoryId: number | null
+  categoryName: string | null
+  categoryColor: string | null
+  countsAsSpending: boolean
+  manuallyCategorized: boolean
+  expense: boolean
+}
+
+export interface MonthTransactions {
+  month: YearMonth
+  transactions: Transaction[]
+  totalSpent: number
+  totalIncome: number
+}
+
+export interface CategoryTotal {
+  categoryId: number | null
+  name: string
+  color: string
+  amount: number
+}
+
+export interface MonthTotals {
+  month: YearMonth
+  spent: number
+  income: number
+}
+
+export interface MonthSummary {
+  month: YearMonth
+  spent: number
+  income: number
+  net: number
+  byCategory: CategoryTotal[]
+  trend: MonthTotals[]
+}
+
+export interface Category {
+  id: number
+  name: string
+  color: string
+  countsAsSpending: boolean
+}
+
+export interface AccountBalance {
+  name: string | null
+  ibanMasked: string | null
+  amount: number
+  currency: string
+}
+
+export interface BalanceSummary {
+  totals: Record<string, number>
+  accounts: AccountBalance[]
+  updatedAt: string | null
+  empty: boolean
+}
+
+export interface BankConnection {
+  id: number
+  bankName: string
+  status: string
+  validUntil: string | null
+  daysLeft: number | null
+  accounts: string[]
+  active: boolean
+  expiringSoon: boolean
+  expired: boolean
+}
+
+export interface BankOverview {
+  configured: boolean
+  connections: BankConnection[]
+}
+
+export interface Bank {
+  name: string
+  country: string
+  beta: boolean | null
+}
