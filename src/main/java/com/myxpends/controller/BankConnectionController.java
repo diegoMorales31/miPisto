@@ -1,29 +1,29 @@
 package com.myxpends.controller;
 
 import com.myxpends.exception.BankConnectionException;
+import com.myxpends.exception.BankNotConfiguredException;
 import com.myxpends.service.BankConnectionService;
 import com.myxpends.service.TransactionSyncService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 
-/** Bank status page and the Enable Banking login round trip. */
+/**
+ * End of the Enable Banking login round trip. The bank redirects the browser here (the registered
+ * redirect URL); the result is handed to the React Bank page as ?connected=…&imported=… or ?error=….
+ */
 @Controller
-@RequestMapping("/bank")
 public class BankConnectionController {
 
-    private static final Logger log = LoggerFactory.getLogger(BankConnectionController.class);
     private static final int FIRST_SYNC_DAYS = 90;
-    private static final String NOT_CONFIGURED = "Enable Banking is not configured (see README).";
 
     /** Absent when enablebanking.app-id is not set. */
     private final ObjectProvider<BankConnectionService> bankConnectionService;
@@ -35,58 +35,36 @@ public class BankConnectionController {
         this.transactionSyncService = transactionSyncService;
     }
 
-    @GetMapping
-    public String page(Model model) {
-        BankConnectionService service = bankConnectionService.getIfAvailable();
-        model.addAttribute("configured", service != null);
-        if (service != null) {
-            model.addAttribute("connections", service.findActive());
-            try {
-                model.addAttribute("banks", service.availableBanks());
-            } catch (BankConnectionException e) {
-                log.warn("Could not load bank list: {}", e.getMessage());
-                model.addAttribute("banksError", e.getMessage());
-            }
-        }
-        return "bank";
-    }
-
-    @PostMapping("/connect")
-    public String connect(@RequestParam String bankName, RedirectAttributes redirect) {
-        BankConnectionService service = bankConnectionService.getIfAvailable();
-        if (service == null) {
-            redirect.addFlashAttribute("error", NOT_CONFIGURED);
-            return "redirect:/bank";
-        }
-        try {
-            return "redirect:" + service.startConnection(bankName);
-        } catch (BankConnectionException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-            return "redirect:/bank";
-        }
-    }
-
-    /** The bank redirects here after the login (registered redirect URL). */
-    @GetMapping("/callback")
+    @GetMapping("/bank/callback")
     public String callback(@RequestParam(required = false) String code,
                            @RequestParam(required = false) String state,
                            @RequestParam(required = false) String error,
-                           @RequestParam(name = "error_description", required = false) String errorDescription,
-                           RedirectAttributes redirect) {
+                           @RequestParam(name = "error_description", required = false) String errorDescription) {
+        Map<String, Object> result = new LinkedHashMap<>();
         BankConnectionService service = bankConnectionService.getIfAvailable();
         if (service == null) {
-            redirect.addFlashAttribute("error", NOT_CONFIGURED);
-            return "redirect:/bank";
+            result.put("error", new BankNotConfiguredException().getMessage());
+        } else {
+            try {
+                int accounts = service.completeConnection(code, state, error, errorDescription);
+                LocalDate today = LocalDate.now();
+                int imported = transactionSyncService.sync(today.minusDays(FIRST_SYNC_DAYS), today);
+                result.put("connected", accounts);
+                result.put("imported", imported);
+            } catch (BankConnectionException e) {
+                result.put("error", e.getMessage());
+            }
         }
-        try {
-            int accounts = service.completeConnection(code, state, error, errorDescription);
-            LocalDate today = LocalDate.now();
-            int imported = transactionSyncService.sync(today.minusDays(FIRST_SYNC_DAYS), today);
-            redirect.addFlashAttribute("message",
-                    "Bank connected: " + accounts + " account(s) linked, " + imported + " new transaction(s) imported.");
-        } catch (BankConnectionException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-        }
-        return "redirect:/bank";
+        return "redirect:/bank?" + query(result);
+    }
+
+    /**
+     * Strictly encoded query string. Bank error messages may contain JSON; unencoded braces would be
+     * read as URI template variables by the redirect and fail with a 500.
+     */
+    private static String query(Map<String, Object> params) {
+        return params.entrySet().stream()
+                .map(e -> e.getKey() + "=" + UriUtils.encode(String.valueOf(e.getValue()), StandardCharsets.UTF_8))
+                .collect(Collectors.joining("&"));
     }
 }

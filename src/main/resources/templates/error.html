@@ -1,22 +1,12 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>myXpends · Something went wrong</title>
-    <style>
-        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: #1d1d1f; background: #fafafa; }
-        main { max-width: 480px; margin: 0 auto; padding: 64px 16px; }
-        h1 { font-size: 1.4rem; margin: 0 0 8px; }
-        p { color: #6e6e73; }
-        a { color: #1d1d1f; }
-    </style>
-</head>
+<head th:replace="~{fragments :: head('Something went wrong')}"></head>
 <body>
 <main>
+    <div th:replace="~{fragments :: brand}"></div>
     <h1 th:text="${status == 404} ? 'Page not found' : 'Something went wrong'">Something went wrong</h1>
-    <p th:if="${status != 404}">The error has been logged. Try again, or go back to your transactions.</p>
-    <p th:text="'Error ' + ${status}">Error 500</p>
+    <p class="lead" th:if="${status != 404}">The error has been logged. Try again in a moment.</p>
+    <p class="lead" th:text="'Error ' + ${status}">Error 500</p>
     <p><a href="/">← Back to myXpends</a></p>
 </main>
 </body>

@@ -33,11 +33,11 @@ public class SecurityConfig {
                                                    PersistentTokenRepository rememberMeTokens) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login", "/setup", "/error").permitAll()
+                        .requestMatchers("/login", "/setup", "/error", "/favicon.svg").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")
-                        .defaultSuccessUrl("/transactions", false)
+                        .defaultSuccessUrl("/", false)
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/logout")

@@ -32,7 +32,7 @@ public class SetupRedirectFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "No account yet: open /setup");
             return;
         }
-        if (!hasUser && !setupPage && !path.equals("/error")) {
+        if (!hasUser && !setupPage && !path.equals("/error") && !path.equals("/favicon.svg")) {
             response.sendRedirect(request.getContextPath() + "/setup");
             return;
         }

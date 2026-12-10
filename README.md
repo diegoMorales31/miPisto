@@ -8,7 +8,8 @@ Personal monthly spending tracker: imports bank transactions, sorts them into ca
 - Java 25+ (builds fine with newer JDKs)
 - Docker Desktop **running** — PostgreSQL is started automatically from `compose.yaml`
 
-Maven is not needed: use the included wrapper `./mvnw`.
+Maven and Node are not needed: use the included wrapper `./mvnw`. The first build downloads its own
+Node into `target/node` to build the React frontend (`frontend/`); nothing is installed globally.
 
 ## Run
 
@@ -17,6 +18,8 @@ Maven is not needed: use the included wrapper `./mvnw`.
 # port 8080 busy? 
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
 ```
+
+The React app is built into the jar, so the whole app (pages and API) is served from one address.
 
 Without local config: open http://localhost:8080 and press **Sync** — the default `dev` profile imports
 demo transactions (`DemoTransactionSource`).
@@ -67,10 +70,26 @@ Access lasts up to 180 days; the bank page shows the days left and lets you reco
 For your real bank, activate the application in **Production** (restricted mode, linking your own
 accounts in the Control Panel) and put the production app ID and key in `config/application.yml`.
 
+## Frontend development
+
+The UI lives in `frontend/` (React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Chart.js).
+For instant reloads while editing it, run the backend as usual and, in a second terminal:
+
+```bash
+cd frontend
+npm install        # first time only
+npm run dev        # http://localhost:5173, forwards /api and the sign-in pages to https://localhost:8443
+```
+
+Connecting a bank only works on https://localhost:8443: Enable Banking always sends the browser back
+to the registered redirect URL, never to the dev server.
+
 ## Test
 
 ```bash
-./mvnw test   # uses in-memory H2, no Docker needed
+./mvnw test                  # backend (in-memory H2, no Docker needed) + frontend (Vitest)
+./mvnw test -DskipFrontend   # backend only, faster
+cd frontend && npm test      # frontend only
 ```
 
 ## How categorization works
@@ -80,7 +99,7 @@ accounts in the Control Panel) and put the production app ID and key in `config/
 - Keywords match whole words only; **your** rules win over built-in ones, then longer keywords win
   (`UBER EATS` → Food beats `UBER` → Transport).
 - No match → `Other` for money spent, `Income` for money received.
-- Changing a transaction's category on the page creates/overwrites a rule from its merchant
+- Changing a transaction's category in the app creates/overwrites a rule from its merchant
   (or description) and re-applies the rules to every transaction you have not set by hand.
 - `Income` and `Transfers` don't count as spending.
 
@@ -91,10 +110,15 @@ accounts in the Control Panel) and put the production app ID and key in `config/
 | `entity` | JPA entities: `Transaction`, `Category`, `CategoryRule` |
 | `repository` | Spring Data repositories |
 | `service` / `service.impl` | Business logic interfaces and implementations |
-| `controller` | `TransactionController` (transactions page), `BankConnectionController` (`/bank`), `CategoryController` (`/api/categories`) |
+| `controller` | `SpaController` (serves the React app), `AuthController` (sign-in, setup), `BankConnectionController` (bank login callback), `CategoryController` |
+| `controller.api` | JSON API used by the frontend: transactions, summary, sync, balance, bank, account |
 | `dto` | Objects exchanged with controllers and transaction sources |
 | `integration` | `TransactionSource` interface, demo source, `enablebanking/` client, JWT signer, mapper |
-| `config` | `EnableBankingProperties`, daily sync schedule |
+| `config` | `EnableBankingProperties`, daily sync schedule, security (`SecurityConfig`, `SetupRedirectFilter`) |
 | `exception` | Error types and the global handler |
 
 Database schema: Flyway migrations in `src/main/resources/db/migration`.
+
+Frontend (`frontend/src`): `pages/` (Overview, Transactions, Bank, Account), `components/` (layout,
+charts, shadcn/ui in `components/ui`), `hooks/queries.ts` (API calls with TanStack Query), `lib/`
+(API client, formatting, chart data).

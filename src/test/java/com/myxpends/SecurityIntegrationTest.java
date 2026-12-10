@@ -17,6 +17,7 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,7 +72,9 @@ class SecurityIntegrationTest {
     void pagesNeedSignIn() throws Exception {
         mvc.perform(get("/transactions")).andExpect(status().is3xxRedirection()).andExpect(unauthenticated());
         mvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/login")).andExpect(status().isOk());
+        mvc.perform(get("/login")).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Welcome back")));
+        mvc.perform(get("/favicon.svg")).andExpect(unauthenticated()).andExpect(status().is(org.hamcrest.Matchers.not(302)));
     }
 
     @Test
@@ -82,7 +85,7 @@ class SecurityIntegrationTest {
         mvc.perform(formLogin("/login").user("intruder").password(PASSWORD))
                 .andExpect(unauthenticated());
         mvc.perform(formLogin("/login").user("owner").password(PASSWORD))
-                .andExpect(redirectedUrl("/transactions")).andExpect(authenticated().withUsername("owner"));
+                .andExpect(redirectedUrl("/")).andExpect(authenticated().withUsername("owner"));
     }
 
     @Test
@@ -90,12 +93,14 @@ class SecurityIntegrationTest {
     void signedInPagesRenderAndSignOutWorks() throws Exception {
         var session = mvc.perform(formLogin("/login").user("owner").password(PASSWORD))
                 .andReturn().getRequest().getSession();
-        mvc.perform(get("/transactions").session((org.springframework.mock.web.MockHttpSession) session))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sign out")));
-        mvc.perform(get("/account").session((org.springframework.mock.web.MockHttpSession) session))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Signed in as")));
+        // Every React page is served by the same index.html (built from frontend/).
+        for (String page : new String[] {"/", "/transactions", "/bank", "/account"}) {
+            mvc.perform(get(page).session((org.springframework.mock.web.MockHttpSession) session))
+                    .andExpect(status().isOk())
+                    .andExpect(forwardedUrl("/index.html"));
+        }
+        mvc.perform(get("/api/me").session((org.springframework.mock.web.MockHttpSession) session))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("owner")));
         mvc.perform(post("/logout").with(csrf()).session((org.springframework.mock.web.MockHttpSession) session))
                 .andExpect(redirectedUrl("/login?logout"));
     }

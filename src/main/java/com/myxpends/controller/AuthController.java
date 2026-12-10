@@ -1,11 +1,8 @@
 package com.myxpends.controller;
 
-import com.myxpends.dto.ChangePasswordRequest;
 import com.myxpends.dto.SetupRequest;
 import com.myxpends.exception.AccountException;
 import com.myxpends.service.UserAccountService;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,7 +10,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-/** Sign-in page, first-run account creation and password change. Spring Security handles POST /login and /logout. */
+/** Sign-in page and first-run account creation. Spring Security handles POST /login and /logout; the password change lives in the API. */
 @Controller
 public class AuthController {
 
@@ -44,24 +41,5 @@ public class AuthController {
         }
         redirect.addFlashAttribute("message", "Account created. Sign in with your new password.");
         return "redirect:/login";
-    }
-
-    @GetMapping("/account")
-    public String account(@AuthenticationPrincipal UserDetails user, Model model) {
-        model.addAttribute("username", user.getUsername());
-        return "account";
-    }
-
-    @PostMapping("/account/password")
-    public String changePassword(@AuthenticationPrincipal UserDetails user,
-                                 @ModelAttribute ChangePasswordRequest request,
-                                 RedirectAttributes redirect) {
-        try {
-            userAccountService.changePassword(user.getUsername(), request);
-            redirect.addFlashAttribute("message", "Password changed.");
-        } catch (AccountException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-        }
-        return "redirect:/account";
     }
 }

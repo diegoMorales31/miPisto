@@ -1,4 +1,3 @@
-import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -12,7 +11,7 @@ const toBackend = { target: backend, changeOrigin: false, secure: false }
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
+    alias: { '@': `${import.meta.dirname}/src` },
   },
   server: {
     proxy: {
@@ -27,5 +26,7 @@ export default defineConfig({
     // Built straight into Spring Boot's static resources (see pom.xml, Phase C).
     outDir: '../target/classes/static',
     emptyOutDir: true,
+    // One ~250 kB (gzipped) bundle, served from this computer: splitting it would not be noticeable.
+    chunkSizeWarningLimit: 1000,
   },
 })

@@ -28,6 +28,10 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<!-- Node used to build frontend/; downloaded into target/node, nothing is installed globally. -->
+		<frontend.node.version>v26.13.1</frontend.node.version>
+		<!-- -DskipFrontend skips the React build and its tests (e.g. for quick backend-only test runs). -->
+		<skipFrontend>false</skipFrontend>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -116,6 +120,41 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<!-- Builds the React app (frontend/) into target/classes/static, so Spring Boot serves it. -->
+				<groupId>com.github.eirslett</groupId>
+				<artifactId>frontend-maven-plugin</artifactId>
+				<version>2.0.2</version>
+				<configuration>
+					<workingDirectory>frontend</workingDirectory>
+					<installDirectory>${project.build.directory}</installDirectory>
+					<skip>${skipFrontend}</skip>
+				</configuration>
+				<executions>
+					<execution>
+						<id>install-node</id>
+						<goals><goal>install-node-and-npm</goal></goals>
+						<configuration><nodeVersion>${frontend.node.version}</nodeVersion></configuration>
+					</execution>
+					<execution>
+						<id>npm-ci</id>
+						<goals><goal>npm</goal></goals>
+						<configuration><arguments>ci --no-fund --no-audit</arguments></configuration>
+					</execution>
+					<execution>
+						<id>build-frontend</id>
+						<goals><goal>npm</goal></goals>
+						<phase>generate-resources</phase>
+						<configuration><arguments>run build</arguments></configuration>
+					</execution>
+					<execution>
+						<id>test-frontend</id>
+						<goals><goal>npm</goal></goals>
+						<phase>test</phase>
+						<configuration><arguments>test</arguments></configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<!-- Tests must never read the personal config/application.yml (bank keys, real app ID). -->
