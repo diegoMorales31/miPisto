@@ -27,6 +27,22 @@ about the self-signed certificate once).
 PostgreSQL keeps running after the app stops (data is stored in the `myxpends-data` Docker volume).
 Stop it with `docker compose stop`; wipe everything with `docker compose down -v`.
 
+## Sign-in
+
+myXpends holds real bank data, so every page needs a signed-in user, and the server only accepts
+connections from this computer (`server.address: 127.0.0.1`).
+
+- **First start:** every page leads to **Create your account**. Pick a username and a password
+  (at least 12 characters). The page closes for good once the account exists.
+- **Afterwards:** sign in at `/login`. "Keep me signed in" lasts 30 days. Change the password on the
+  **Account** page; doing so also signs out remembered browsers.
+- The password is stored only as a BCrypt hash in the `app_user` table.
+- **Forgot the password?** Stop the app, clear the account and restart; you will get the setup page again:
+  ```bash
+  docker compose exec postgres psql -U myxpends -d myxpends \
+    -c "DELETE FROM persistent_logins; DELETE FROM app_user;"
+  ```
+
 ## Bank connection (Enable Banking)
 
 Bank data comes from [Enable Banking](https://enablebanking.com), a licensed PSD2 provider; myXpends

@@ -42,6 +42,3 @@ config/application*.yml
 
 ### macOS ###
 .DS_Store
-
-# Unrelated website files, kept locally only
-PaginaWeb.zip

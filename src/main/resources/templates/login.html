@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>myXpends · Sign in</title>
+    <style>
+        :root { --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --bg: #fafafa; --bad: #c62828; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); }
+        main { max-width: 380px; margin: 0 auto; padding: 64px 16px 24px; }
+        h1 { font-size: 1.4rem; margin: 0 0 4px; }
+        .lead { color: var(--muted); font-size: .9rem; margin: 0 0 20px; }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+        form { display: flex; flex-direction: column; gap: 14px; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; }
+        input[type=text], input[type=password] { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+        input:focus { outline: 2px solid var(--fg); outline-offset: 1px; }
+        .check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+        .hint { color: var(--muted); font-weight: 400; font-size: .78rem; }
+        button { font: inherit; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: #fff; cursor: pointer; }
+        .message, .error { border-radius: 6px; padding: 8px 12px; margin: 0 0 16px; font-size: .9rem; }
+        .message { background: #e8f5e9; border: 1px solid #c8e6c9; }
+        .error { background: #ffebee; border: 1px solid #ffcdd2; }
+        a { color: var(--fg); }
+    </style>
+</head>
+<body>
+<main>
+    <h1>myXpends</h1>
+    <p class="lead">Sign in to see your spending.</p>
+
+    <p class="message" th:if="${message}" th:text="${message}">Account created.</p>
+    <p class="message" th:if="${param.logout}">You are signed out.</p>
+    <p class="error" th:if="${param.error}">Wrong username or password.</p>
+
+    <div class="card">
+        <form method="post" th:action="@{/login}">
+            <label>Username
+                <input type="text" name="username" autocomplete="username" required autofocus>
+            </label>
+            <label>Password
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <label class="check"><input type="checkbox" name="remember-me"> Keep me signed in for 30 days</label>
+            <button type="submit">Sign in</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

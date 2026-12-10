@@ -30,7 +30,13 @@
 <main>
     <header>
         <h1>Bank connection</h1>
-        <a th:href="@{/transactions}">← Transactions</a>
+        <nav>
+            <a th:href="@{/transactions}">← Transactions</a>
+            <a th:href="@{/account}" style="margin-left:12px">Account</a>
+            <form method="post" th:action="@{/logout}" style="display:inline;margin-left:12px">
+                <button type="submit">Sign out</button>
+            </form>
+        </nav>
     </header>
 
     <p class="message" th:if="${message}" th:text="${message}">Bank connected</p>

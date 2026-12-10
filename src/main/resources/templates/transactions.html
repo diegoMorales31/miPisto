@@ -45,7 +45,10 @@
         </nav>
         <form method="post" th:action="@{/transactions/sync(month=${data.month})}">
             <a th:href="@{/bank}" style="margin-right:12px">Bank</a>
+            <a th:href="@{/account}" style="margin-right:12px">Account</a>
             <button type="submit">Sync</button>
+            <button type="submit" th:formaction="@{/logout}" formmethod="post"
+                    style="background:none;color:inherit;border-color:var(--line)">Sign out</button>
         </form>
     </header>
 
