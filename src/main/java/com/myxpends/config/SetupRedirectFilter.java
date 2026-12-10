@@ -28,6 +28,10 @@ public class SetupRedirectFilter extends OncePerRequestFilter {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         boolean setupPage = path.equals("/setup");
         boolean hasUser = userAccountService.hasAnyUser();
+        if (!hasUser && path.startsWith("/api/")) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "No account yet: open /setup");
+            return;
+        }
         if (!hasUser && !setupPage && !path.equals("/error")) {
             response.sendRedirect(request.getContextPath() + "/setup");
             return;

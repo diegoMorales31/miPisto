@@ -70,7 +70,6 @@ public class TransactionController {
                        RedirectAttributes redirect) {
         LocalDate today = LocalDate.now();
         int imported = transactionSyncService.sync(today.minusDays(SYNC_DAYS), today);
-        balanceService.refreshBalances();
         redirect.addFlashAttribute("message", imported + " new transaction(s) imported");
         return "redirect:/transactions?month=" + month;
     }

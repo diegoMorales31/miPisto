@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The whole sign-in flow against the real security setup, in order: setup → sign in → pages → sign out. */
-@SpringBootTest
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:securitytest;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH")
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -37,6 +37,7 @@ class SecurityIntegrationTest {
     void beforeSetupEveryPageLeadsToSetup() throws Exception {
         mvc.perform(get("/transactions")).andExpect(redirectedUrl("/setup"));
         mvc.perform(get("/login")).andExpect(redirectedUrl("/setup"));
+        mvc.perform(get("/api/transactions")).andExpect(status().isUnauthorized());
         mvc.perform(get("/setup")).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Create your account")));
     }
@@ -69,7 +70,7 @@ class SecurityIntegrationTest {
     @Order(4)
     void pagesNeedSignIn() throws Exception {
         mvc.perform(get("/transactions")).andExpect(status().is3xxRedirection()).andExpect(unauthenticated());
-        mvc.perform(get("/api/categories")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
         mvc.perform(get("/login")).andExpect(status().isOk());
     }
 

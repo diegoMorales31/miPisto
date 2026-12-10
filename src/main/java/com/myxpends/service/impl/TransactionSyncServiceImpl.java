@@ -4,6 +4,7 @@ import com.myxpends.dto.ImportedTransaction;
 import com.myxpends.entity.Transaction;
 import com.myxpends.integration.TransactionSource;
 import com.myxpends.repository.TransactionRepository;
+import com.myxpends.service.BalanceService;
 import com.myxpends.service.CategorizationService;
 import com.myxpends.service.TransactionSyncService;
 import org.slf4j.Logger;
@@ -22,13 +23,16 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
     private final List<TransactionSource> sources;
     private final TransactionRepository transactionRepository;
     private final CategorizationService categorizationService;
+    private final BalanceService balanceService;
 
     public TransactionSyncServiceImpl(List<TransactionSource> sources,
                                       TransactionRepository transactionRepository,
-                                      CategorizationService categorizationService) {
+                                      CategorizationService categorizationService,
+                                      BalanceService balanceService) {
         this.sources = sources;
         this.transactionRepository = transactionRepository;
         this.categorizationService = categorizationService;
+        this.balanceService = balanceService;
     }
 
     @Override
@@ -56,6 +60,7 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
             }
             log.info("Source '{}': {} fetched", source.name(), fetched.size());
         }
+        balanceService.refreshBalances();
         log.info("Sync {} → {}: {} new transactions", from, to, imported);
         return imported;
     }

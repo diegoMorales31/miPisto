@@ -1,7 +1,6 @@
 package com.myxpends.controller;
 
 import com.myxpends.exception.BankConnectionException;
-import com.myxpends.service.BalanceService;
 import com.myxpends.service.BankConnectionService;
 import com.myxpends.service.TransactionSyncService;
 import org.slf4j.Logger;
@@ -29,14 +28,11 @@ public class BankConnectionController {
     /** Absent when enablebanking.app-id is not set. */
     private final ObjectProvider<BankConnectionService> bankConnectionService;
     private final TransactionSyncService transactionSyncService;
-    private final BalanceService balanceService;
 
     public BankConnectionController(ObjectProvider<BankConnectionService> bankConnectionService,
-                                    TransactionSyncService transactionSyncService,
-                                    BalanceService balanceService) {
+                                    TransactionSyncService transactionSyncService) {
         this.bankConnectionService = bankConnectionService;
         this.transactionSyncService = transactionSyncService;
-        this.balanceService = balanceService;
     }
 
     @GetMapping
@@ -86,7 +82,6 @@ public class BankConnectionController {
             int accounts = service.completeConnection(code, state, error, errorDescription);
             LocalDate today = LocalDate.now();
             int imported = transactionSyncService.sync(today.minusDays(FIRST_SYNC_DAYS), today);
-            balanceService.refreshBalances();
             redirect.addFlashAttribute("message",
                     "Bank connected: " + accounts + " account(s) linked, " + imported + " new transaction(s) imported.");
         } catch (BankConnectionException e) {

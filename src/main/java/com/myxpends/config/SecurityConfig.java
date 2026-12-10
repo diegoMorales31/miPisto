@@ -4,14 +4,23 @@ import com.myxpends.service.UserAccountService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import java.time.Duration;
 
-/** Every page needs a signed-in user, except sign-in and first-run setup. CSRF protection stays on. */
+/**
+ * Every page needs a signed-in user, except sign-in and first-run setup. CSRF protection stays on:
+ * the token is also sent in the XSRF-TOKEN cookie so the React app can echo it in the X-XSRF-TOKEN header.
+ * Signed-out calls to /api get 401 (not a redirect to the sign-in page), so the frontend can react.
+ */
 @Configuration
 public class SecurityConfig {
 
@@ -38,6 +47,13 @@ public class SecurityConfig {
                         .tokenRepository(rememberMeTokens)
                         .userDetailsService(userDetailsService)
                         .tokenValiditySeconds((int) REMEMBER_ME.toSeconds()))
+                .csrf(csrf -> csrf.spa())
+                .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
+                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                        PathPatternRequestMatcher.withDefaults().matcher("/api/**"))
+                        // Everything else goes to the sign-in page, whatever the Accept header says.
+                        .defaultAuthenticationEntryPointFor(
+                                new LoginUrlAuthenticationEntryPoint("/login"), AnyRequestMatcher.INSTANCE))
                 .sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId()))
                 .addFilterBefore(new SetupRedirectFilter(userAccountService), AuthorizationFilter.class);
         return http.build();
