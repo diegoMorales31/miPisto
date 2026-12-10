@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: 'postgres:18'
+    environment:
+      - 'POSTGRES_DB=myxpends'
+      - 'POSTGRES_USER=myxpends'
+      - 'POSTGRES_PASSWORD=myxpends'
+    ports:
+      - '5432:5432'
+    volumes:
+      - 'myxpends-data:/var/lib/postgresql'
+
+volumes:
+  myxpends-data:

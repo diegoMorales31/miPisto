@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>myXpends · Bank</title>
+    <style>
+        :root { --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --bg: #fafafa; --warn: #b26a00; --bad: #c62828; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); }
+        main { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        h1 { font-size: 1.4rem; margin: 0; }
+        h2 { font-size: 1rem; margin: 28px 0 10px; }
+        a { color: var(--fg); }
+        .message, .error { border-radius: 6px; padding: 8px 12px; margin-top: 16px; }
+        .message { background: #e8f5e9; border: 1px solid #c8e6c9; }
+        .error { background: #ffebee; border: 1px solid #ffcdd2; }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+        .card .meta { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+        .card ul { margin: 8px 0 0; padding-left: 18px; font-size: .9rem; }
+        .warn { color: var(--warn); } .bad { color: var(--bad); }
+        form.connect { display: flex; flex-wrap: wrap; gap: 8px; }
+        select { font: inherit; padding: 6px 8px; min-width: 220px; }
+        button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: #fff; cursor: pointer; }
+        .muted { color: var(--muted); font-size: .9rem; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Bank connection</h1>
+        <a th:href="@{/transactions}">← Transactions</a>
+    </header>
+
+    <p class="message" th:if="${message}" th:text="${message}">Bank connected</p>
+    <p class="error" th:if="${error}" th:text="${error}">Something went wrong</p>
+
+    <div th:unless="${configured}">
+        <p class="error">Enable Banking is not configured. Add your app ID and key path to
+            <code>config/application.yml</code> (see README) and restart.</p>
+    </div>
+
+    <th:block th:if="${configured}">
+        <h2>Connected banks</h2>
+        <p class="muted" th:if="${connections.isEmpty()}">No bank connected yet.</p>
+        <div class="card" th:each="c : ${connections}">
+            <strong th:text="${c.bankName}">Mock ASPSP</strong>
+            <div class="meta">
+                <span th:if="${c.expired}" class="bad">Access expired — reconnect below.</span>
+                <span th:if="${c.active}" th:classappend="${c.expiringSoon} ? 'warn'"
+                      th:text="'Access valid until ' + ${#temporals.format(c.validUntil, 'dd/MM/yyyy')} + ' (' + ${c.daysLeft} + ' days left)'">
+                    Access valid until 24/05/2027 (179 days left)</span>
+            </div>
+            <ul>
+                <li th:each="a : ${c.accounts}" th:text="${a}">Cuenta · ES91 **** 1332</li>
+            </ul>
+        </div>
+
+        <h2>Connect or reconnect a bank</h2>
+        <p class="error" th:if="${banksError}" th:text="${banksError}">Could not load banks</p>
+        <form class="connect" method="post" th:action="@{/bank/connect}" th:if="${banks != null}">
+            <select name="bankName" required>
+                <option th:each="b : ${banks}" th:value="${b.name}"
+                        th:text="${b.name} + (${b.beta} ? ' (beta)' : '')">Mock ASPSP</option>
+            </select>
+            <button type="submit">Connect</button>
+        </form>
+        <p class="muted">You will log in on your bank's own page and approve read-only access.
+            myXpends never sees your bank password.</p>
+    </th:block>
+</main>
+</body>
+</html>

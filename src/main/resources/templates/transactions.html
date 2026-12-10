@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>myXpends · Transactions</title>
+    <style>
+        :root { --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --bg: #fafafa; --neg: #c62828; --pos: #2e7d32; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); }
+        main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+        header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        h1 { font-size: 1.4rem; margin: 0; }
+        nav a { color: var(--fg); text-decoration: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
+        nav strong { margin: 0 8px; }
+        .totals { display: flex; gap: 24px; margin: 20px 0; }
+        .totals div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+        .totals span { display: block; color: var(--muted); font-size: .8rem; }
+        .totals b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+        .totals { flex-wrap: wrap; }
+        .totals small { display: block; color: var(--muted); font-size: .75rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+        .totals .balance b { display: block; }
+        .message { background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 6px; padding: 8px 12px; }
+        button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: #fff; cursor: pointer; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+        th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: .9rem; }
+        th { color: var(--muted); font-weight: 500; }
+        td.amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .neg { color: var(--neg); } .pos { color: var(--pos); }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+        select { font: inherit; padding: 2px 4px; }
+        .manual { color: var(--muted); font-size: .75rem; margin-left: 4px; }
+        .empty { color: var(--muted); padding: 24px 0; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>myXpends</h1>
+        <nav>
+            <a th:href="@{/transactions(month=${previousMonth})}">&larr;</a>
+            <strong th:text="${#temporals.format(data.month.atDay(1), 'MMMM yyyy')}">November 2026</strong>
+            <a th:href="@{/transactions(month=${nextMonth})}">&rarr;</a>
+        </nav>
+        <form method="post" th:action="@{/transactions/sync(month=${data.month})}">
+            <a th:href="@{/bank}" style="margin-right:12px">Bank</a>
+            <button type="submit">Sync</button>
+        </form>
+    </header>
+
+    <p class="message" th:if="${message}" th:text="${message}">5 new transaction(s) imported</p>
+
+    <section class="totals">
+        <div class="balance" th:unless="${balance.isEmpty()}">
+            <span>Balance</span>
+            <b th:each="total : ${balance.totals}"
+               th:text="${#numbers.formatDecimal(total.value, 1, 'POINT', 2, 'COMMA')} + ' ' + ${total.key == 'EUR' ? '€' : total.key}">0,00 €</b>
+            <small th:if="${balance.accounts.size() > 1}" th:each="a : ${balance.accounts}"
+                   th:text="${(a.name != null ? a.name : a.ibanMasked)} + ': ' + ${#numbers.formatDecimal(a.amount, 1, 'POINT', 2, 'COMMA')} + ' ' + ${a.currency}">Cuenta: 0,00 EUR</small>
+            <small th:text="'Updated ' + ${#temporals.format(balance.updatedAt.atZone(T(java.time.ZoneId).systemDefault()), 'dd/MM HH:mm')}">Updated 10/12 12:30</small>
+        </div>
+        <div><span>Spent</span>
+            <b th:text="${#numbers.formatDecimal(data.totalSpent, 1, 'POINT', 2, 'COMMA')} + ' €'">0,00 €</b></div>
+        <div><span>Income</span>
+            <b th:text="${#numbers.formatDecimal(data.totalIncome, 1, 'POINT', 2, 'COMMA')} + ' €'">0,00 €</b></div>
+    </section>
+
+    <p class="empty" th:if="${data.transactions.isEmpty()}">No transactions this month. Press <b>Sync</b> to import.</p>
+
+    <div class="table-wrap" th:unless="${data.transactions.isEmpty()}">
+        <table>
+            <thead>
+            <tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="t : ${data.transactions}">
+                <td th:text="${#temporals.format(t.bookingDate, 'dd/MM')}">03/11</td>
+                <td th:text="${t.merchant != null ? t.merchant : t.description}" th:title="${t.description}">MERCADONA</td>
+                <td>
+                    <form method="post" th:action="@{/transactions/{id}/category(id=${t.id}, month=${data.month})}">
+                        <span class="dot" th:style="'background:' + ${t.categoryColor}"></span>
+                        <select name="categoryId" onchange="this.form.submit()">
+                            <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                                    th:selected="${c.id == t.categoryId}">Groceries</option>
+                        </select>
+                        <span class="manual" th:if="${t.manuallyCategorized}" title="Set by you">✎</span>
+                    </form>
+                </td>
+                <td class="amount" th:classappend="${t.expense} ? 'neg' : 'pos'"
+                    th:text="${#numbers.formatDecimal(t.amount, 1, 'POINT', 2, 'COMMA')} + ' ' + ${t.currency}">-64,35 EUR</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

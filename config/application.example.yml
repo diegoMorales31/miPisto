@@ -1,0 +1,19 @@
+# Copy to config/application.yml (git-ignored) and fill in.
+spring:
+  profiles:
+    active: bank          # no demo data; Enable Banking on
+
+server:
+  port: 8443
+  ssl:
+    key-store: file:/Users/<you>/.myxpends/localhost.p12   # see README: keytool command
+    key-store-type: PKCS12
+    key-store-password: <keystore password>
+    key-alias: localhost
+
+enablebanking:
+  app-id: <application ID from the Enable Banking Control Panel>
+  key-path: /Users/<you>/.myxpends/<application ID>.pem
+  redirect-url: https://localhost:8443/bank/callback
+  country: ES
+  psu-type: personal

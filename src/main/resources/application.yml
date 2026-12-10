@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: myxpends
+  profiles:
+    # "dev" enables the demo transaction source. Run with another profile to disable it.
+    default: dev
+  # PostgreSQL is started from compose.yaml automatically (Spring Boot Docker Compose support),
+  # which also provides the connection details. Data lives in the "myxpends-data" volume.
+  docker:
+    compose:
+      lifecycle-management: start-only
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is owned by Flyway (src/main/resources/db/migration)
+
+server:
+  # Only this computer can open the app; it holds real bank data and has no login.
+  address: 127.0.0.1
+  servlet:
+    session:
+      tracking-modes: cookie   # keep ;jsessionid out of redirect URLs
