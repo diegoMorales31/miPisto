@@ -42,3 +42,6 @@ config/application*.yml
 
 ### macOS ###
 .DS_Store
+
+# Design reference images (kept locally, not in git)
+frontend/UI_IDEAS/

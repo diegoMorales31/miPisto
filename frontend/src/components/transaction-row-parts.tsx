@@ -3,6 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CategoryDot } from '@/components/category-dot'
 import { useCategories, useUpdateCategory } from '@/hooks/queries'
+import { initial, pastel } from '@/lib/colors'
 import { formatSignedMoney } from '@/lib/format'
 import type { Transaction } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -11,6 +12,19 @@ export function Amount({ t, className }: { t: Transaction; className?: string })
   return (
     <span className={cn('tabular font-medium whitespace-nowrap', t.amount > 0 && 'text-positive', className)}>
       {formatSignedMoney(t.amount, t.currency)}
+    </span>
+  )
+}
+
+/** Round avatar with the payee's initial on the category's pastel colour, as in the mockups' history list. */
+export function PayeeAvatar({ t }: { t: Transaction }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-neutral-900"
+      style={{ backgroundColor: pastel(t.categoryColor) }}
+    >
+      {initial(t.merchant ?? t.description)}
     </span>
   )
 }

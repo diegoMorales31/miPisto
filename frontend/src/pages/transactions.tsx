@@ -5,7 +5,7 @@ import { CategoryDot } from '@/components/category-dot'
 import { MonthSwitcher, useMonth } from '@/components/month-switcher'
 import { PageHeader } from '@/components/page-header'
 import { SyncButton } from '@/components/sync-button'
-import { Amount, CategoryPicker, Payee } from '@/components/transaction-row-parts'
+import { Amount, CategoryPicker, Payee, PayeeAvatar } from '@/components/transaction-row-parts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -94,7 +94,7 @@ export function TransactionsPage() {
         </span>
       </div>
 
-      <Card className="py-0">
+      <Card className="overflow-hidden py-0">
         <CardContent className="px-0">
           {transactions.isPending ? (
             <div className="flex flex-col gap-2 p-4">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
@@ -110,8 +110,9 @@ export function TransactionsPage() {
               <ul className="divide-y sm:hidden">
                 {rows.map((t) => (
                   <li key={t.id} className="flex flex-col gap-2 px-4 py-3 text-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <Payee t={t} />
+                    <div className="flex items-center gap-3">
+                      <PayeeAvatar t={t} />
+                      <div className="min-w-0 flex-1"><Payee t={t} /></div>
                       <Amount t={t} />
                     </div>
                     <div className="flex items-center justify-between gap-3">
@@ -135,7 +136,9 @@ export function TransactionsPage() {
                   {rows.map((t) => (
                     <TableRow key={t.id}>
                       <TableCell className="pl-4 text-muted-foreground">{formatDay(t.bookingDate)}</TableCell>
-                      <TableCell className="max-w-0"><Payee t={t} /></TableCell>
+                      <TableCell className="max-w-0">
+                        <div className="flex items-center gap-3"><PayeeAvatar t={t} /><div className="min-w-0 flex-1"><Payee t={t} /></div></div>
+                      </TableCell>
                       <TableCell><CategoryPicker t={t} /></TableCell>
                       <TableCell className="pr-4 text-right"><Amount t={t} /></TableCell>
                     </TableRow>

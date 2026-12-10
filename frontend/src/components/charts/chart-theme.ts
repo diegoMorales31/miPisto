@@ -36,6 +36,10 @@ export function useChartTheme() {
       card: colorVar('--card'),
       positive: colorVar('--positive'),
       negative: colorVar('--negative'),
+      income: colorVar('--chart-income'),
+      spent: colorVar('--chart-spent'),
+      track: colorVar('--chart-track'),
+      foreground: colorVar('--card-foreground'),
       font: { family: "'Geist Variable', system-ui, sans-serif", size: 12 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

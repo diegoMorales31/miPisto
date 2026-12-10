@@ -22,7 +22,7 @@ export function MonthSwitcher() {
   const [month, setMonth] = useMonth()
   const atCurrent = month >= currentMonth()
   return (
-    <div className="flex items-center gap-1 rounded-lg border bg-card p-0.5">
+    <div className="flex items-center gap-1 rounded-full border bg-card p-0.5">
       <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
         <ChevronLeftIcon />
       </Button>

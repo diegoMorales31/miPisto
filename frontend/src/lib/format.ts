@@ -53,3 +53,13 @@ export function formatDateTime(iso: string): string {
     minute: '2-digit',
   })
 }
+
+/**
+ * Money split for display with dimmed cents, as in the mockups ("30.890" + ",60 €").
+ * Everything from the decimal separator on goes into `rest`, so the currency stays with it.
+ */
+export function splitMoney(amount: number, currency = 'EUR'): { main: string; rest: string } {
+  const text = formatMoney(amount, currency)
+  const decimal = text.lastIndexOf(',')
+  return decimal < 0 ? { main: text, rest: '' } : { main: text.slice(0, decimal), rest: text.slice(decimal) }
+}

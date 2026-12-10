@@ -17,8 +17,8 @@ export function TrendBar({ trend }: { trend: MonthTotals[] }) {
         data={{
           labels: series.labels,
           datasets: [
-            { label: 'Income', data: series.income, backgroundColor: theme.positive, borderRadius: 6, maxBarThickness: 22 },
-            { label: 'Spent', data: series.spent, backgroundColor: theme.negative, borderRadius: 6, maxBarThickness: 22 },
+            { label: 'Income', data: series.income, backgroundColor: theme.income, borderRadius: 10, borderSkipped: false, maxBarThickness: 18 },
+            { label: 'Spent', data: series.spent, backgroundColor: theme.spent, borderRadius: 10, borderSkipped: false, maxBarThickness: 18 },
           ],
         }}
         options={{
@@ -28,7 +28,7 @@ export function TrendBar({ trend }: { trend: MonthTotals[] }) {
             x: { grid: { display: false }, border: { display: false }, ticks: { color: theme.text, font: theme.font } },
             y: {
               beginAtZero: true,
-              grid: { color: theme.grid },
+              grid: { color: theme.grid, drawTicks: false },
               border: { display: false },
               ticks: { color: theme.text, font: theme.font, maxTicksLimit: 5, callback: (v) => axis(Number(v)) },
             },
@@ -37,7 +37,7 @@ export function TrendBar({ trend }: { trend: MonthTotals[] }) {
             legend: {
               position: 'bottom',
               align: 'start',
-              labels: { color: theme.text, font: theme.font, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10 },
+              labels: { color: theme.text, font: theme.font, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10, padding: 16 },
             },
             tooltip: {
               bodyFont: theme.font,

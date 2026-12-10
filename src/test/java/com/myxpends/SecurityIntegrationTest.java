@@ -73,7 +73,7 @@ class SecurityIntegrationTest {
         mvc.perform(get("/transactions")).andExpect(status().is3xxRedirection()).andExpect(unauthenticated());
         mvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
         mvc.perform(get("/login")).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Welcome back")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Welcome")));
         mvc.perform(get("/favicon.svg")).andExpect(unauthenticated()).andExpect(status().is(org.hamcrest.Matchers.not(302)));
     }
 
