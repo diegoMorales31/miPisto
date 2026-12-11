@@ -35,7 +35,7 @@ export function MobileTabBar({ tabs, linkTo }: { tabs: TabItem[]; linkTo: (to: s
       aria-label="Main"
       className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 mx-auto max-w-md md:hidden"
     >
-      <div className="relative rounded-full bg-card/80 p-1.5 shadow-lg ring-1 shadow-black/10 ring-foreground/10 backdrop-blur-xl dark:shadow-black/40">
+      <div className="relative rounded-full bg-card/95 p-1.5 ring-1 shadow-[0_8px_24px_rgba(0,0,0,0.06)] ring-foreground/8 backdrop-blur dark:shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
         {/* Sliding capsule behind the active tab */}
         <span
           aria-hidden

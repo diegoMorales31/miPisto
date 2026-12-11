@@ -33,6 +33,9 @@
     --color-hero-pill-foreground: var(--hero-pill-foreground);
     --color-chart-income: var(--chart-income);
     --color-chart-spent: var(--chart-spent);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-brand-ink: var(--brand-ink);
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
@@ -60,110 +63,115 @@
 }
 
 /*
- * myXpends theme, after the UI_IDEAS mockups: graphite neutrals, one iridescent gradient
- * (pale lime -> lavender -> silver) reserved for the hero, pastel data colours, very round shapes.
- * Light = light grey page with a dark hero panel; dark = near-black page with the gradient hero.
+ * myXpends palette (unslop colour pass): a graphite neutral ramp for every surface, three text roles,
+ * hairline borders, and one lime accent used only where something matters (plan progress, the top
+ * spending category, spending in the trend chart, focus). Green and red carry meaning only.
  */
 :root {
-    --background: oklch(0.955 0.002 260);
-    --foreground: oklch(0.19 0.004 260);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.19 0.004 260);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.19 0.004 260);
-    --primary: oklch(0.22 0.004 260);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.93 0.002 260);
-    --secondary-foreground: oklch(0.22 0.004 260);
-    --muted: oklch(0.94 0.002 260);
-    --muted-foreground: oklch(0.5 0.006 260);
-    --accent: oklch(0.93 0.002 260);
-    --accent-foreground: oklch(0.22 0.004 260);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.9 0.002 260);
-    --input: oklch(0.88 0.003 260);
-    --ring: oklch(0.6 0.01 260);
-    --positive: oklch(0.6 0.15 150);
-    --negative: oklch(0.64 0.17 32);
-    --link: oklch(0.68 0.15 35);
-    /* Hero: dark panel on the light page */
-    --hero: radial-gradient(120% 90% at 100% 0%, oklch(0.4 0.05 115 / 0.45), transparent 60%),
-            radial-gradient(90% 80% at 0% 100%, oklch(0.4 0.05 285 / 0.35), transparent 60%),
-            oklch(0.2 0.004 260);
-    --hero-foreground: oklch(0.98 0 0);
-    --hero-muted: oklch(0.98 0 0 / 0.6);
-    --hero-card: oklch(1 0 0 / 0.08);
-    --hero-card-foreground: oklch(0.98 0 0);
-    --hero-pill: oklch(1 0 0 / 0.12);
-    --hero-pill-foreground: oklch(0.98 0 0);
-    /* Data colours */
-    --chart-income: oklch(0.86 0.13 118);
-    --chart-spent: oklch(0.76 0.09 290);
-    --chart-track: oklch(0.94 0.002 260);
-    --chart-1: oklch(0.86 0.13 118);
-    --chart-2: oklch(0.76 0.09 290);
-    --chart-3: oklch(0.85 0.07 350);
-    --chart-4: oklch(0.86 0.05 150);
-    --chart-5: oklch(0.9 0.1 95);
+    --background: #fafafa;
+    --foreground: #171717;
+    --card: #ffffff;
+    --card-foreground: #171717;
+    --popover: #ffffff;
+    --popover-foreground: #171717;
+    --primary: #171717;
+    --primary-foreground: #fafafa;
+    --secondary: #f4f4f5;
+    --secondary-foreground: #171717;
+    --muted: #f4f4f5;
+    --muted-foreground: #737373;
+    --accent: #f0f0f1;
+    --accent-foreground: #171717;
+    --destructive: #dc2626;
+    --border: rgb(23 23 23 / 8%);
+    --input: rgb(23 23 23 / 14%);
+    --ring: #7f9530;
+    --positive: #16a34a;
+    --negative: #dc2626;
+    --link: #525252;
+    /* The one accent: fill (with dark text on it) and a darker ink for text on light surfaces */
+    --brand: #c6dd6a;
+    --brand-foreground: #171717;
+    --brand-ink: #5d6b1f;
+    /* Overview hero: a plain card, with a raised inner surface for the balance and money tiles */
+    --hero: #ffffff;
+    --hero-foreground: #171717;
+    --hero-muted: #737373;
+    --hero-card: #f4f4f5;
+    --hero-card-foreground: #171717;
+    --hero-pill: #f4f4f5;
+    --hero-pill-foreground: #171717;
+    /* Data: neutral steps, accent for the thing that matters */
+    /* Income green, spending red: the same meaning as money in/out, softened for large bars */
+    --chart-income: #4fbf7f;
+    --chart-spent: #ef6b6b;
+    --chart-neutral: #d9d9de;
+    --chart-track: #f4f4f5;
+    --chart-1: #c6dd6a;
+    --chart-2: #a1a1a6;
+    --chart-3: #c9c9ce;
+    --chart-4: #d9d9de;
+    --chart-5: #e8e8eb;
     --radius: 1.1rem;
-    --sidebar: oklch(0.955 0.002 260);
-    --sidebar-foreground: oklch(0.19 0.004 260);
-    --sidebar-primary: oklch(0.22 0.004 260);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.91 0.002 260);
-    --sidebar-accent-foreground: oklch(0.19 0.004 260);
-    --sidebar-border: oklch(0.9 0.002 260);
-    --sidebar-ring: oklch(0.6 0.01 260);
+    --sidebar: #fafafa;
+    --sidebar-foreground: #171717;
+    --sidebar-primary: #171717;
+    --sidebar-primary-foreground: #fafafa;
+    --sidebar-accent: #f0f0f1;
+    --sidebar-accent-foreground: #171717;
+    --sidebar-border: rgb(23 23 23 / 8%);
+    --sidebar-ring: #7f9530;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.96 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.96 0 0);
-    --popover: oklch(0.23 0 0);
-    --popover-foreground: oklch(0.96 0 0);
-    --primary: oklch(0.96 0.01 110);
-    --primary-foreground: oklch(0.17 0 0);
-    --secondary: oklch(0.26 0 0);
-    --secondary-foreground: oklch(0.96 0 0);
-    --muted: oklch(0.25 0 0);
-    --muted-foreground: oklch(0.7 0 0);
-    --accent: oklch(0.27 0 0);
-    --accent-foreground: oklch(0.96 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.7 0.05 110);
-    --positive: oklch(0.84 0.14 140);
-    --negative: oklch(0.8 0.12 32);
-    --link: oklch(0.8 0.12 35);
-    /* Hero: the iridescent panel from the mockups, with a near-black balance card on it */
-    --hero: radial-gradient(110% 120% at 100% 0%, oklch(0.93 0.11 112), transparent 55%),
-            radial-gradient(100% 110% at 0% 100%, oklch(0.84 0.06 285), transparent 60%),
-            linear-gradient(160deg, oklch(0.9 0.02 120), oklch(0.86 0.02 270));
-    --hero-foreground: oklch(0.16 0 0);
-    --hero-muted: oklch(0.16 0 0 / 0.65);
-    --hero-card: oklch(0.17 0 0);
-    --hero-card-foreground: oklch(0.97 0 0);
-    --hero-pill: oklch(0.16 0 0 / 0.88);
-    --hero-pill-foreground: oklch(0.97 0 0);
-    --chart-income: oklch(0.9 0.12 115);
-    --chart-spent: oklch(0.82 0.07 290);
-    --chart-track: oklch(0.25 0 0);
-    --chart-1: oklch(0.9 0.12 115);
-    --chart-2: oklch(0.82 0.07 290);
-    --chart-3: oklch(0.86 0.07 350);
-    --chart-4: oklch(0.87 0.05 150);
-    --chart-5: oklch(0.92 0.1 95);
-    --sidebar: oklch(0.17 0 0);
-    --sidebar-foreground: oklch(0.96 0 0);
-    --sidebar-primary: oklch(0.96 0.01 110);
-    --sidebar-primary-foreground: oklch(0.17 0 0);
-    --sidebar-accent: oklch(0.25 0 0);
-    --sidebar-accent-foreground: oklch(0.96 0 0);
-    --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.6 0 0);
+    --background: #141415;
+    --foreground: #ededed;
+    --card: #19191b;
+    --card-foreground: #ededed;
+    --popover: #1f1f21;
+    --popover-foreground: #ededed;
+    --primary: #ededed;
+    --primary-foreground: #141415;
+    --secondary: #232325;
+    --secondary-foreground: #ededed;
+    --muted: #232325;
+    --muted-foreground: #a1a1a6;
+    --accent: #232325;
+    --accent-foreground: #ededed;
+    --destructive: #e5484d;
+    --border: rgb(237 237 237 / 8%);
+    --input: rgb(237 237 237 / 14%);
+    --ring: #d4e78a;
+    --positive: #4cc38a;
+    --negative: #e5484d;
+    --link: #a1a1a6;
+    --brand: #d4e78a;
+    --brand-foreground: #141415;
+    --brand-ink: #d4e78a;
+    --hero: #19191b;
+    --hero-foreground: #ededed;
+    --hero-muted: #a1a1a6;
+    --hero-card: #232325;
+    --hero-card-foreground: #ededed;
+    --hero-pill: #232325;
+    --hero-pill-foreground: #ededed;
+    --chart-income: #4cc38a;
+    --chart-spent: #e5484d;
+    --chart-neutral: #3a3a3f;
+    --chart-track: #232325;
+    --chart-1: #d4e78a;
+    --chart-2: #85858b;
+    --chart-3: #4a4a50;
+    --chart-4: #3a3a3f;
+    --chart-5: #2c2c30;
+    --sidebar: #0f0f10;
+    --sidebar-foreground: #ededed;
+    --sidebar-primary: #ededed;
+    --sidebar-primary-foreground: #141415;
+    --sidebar-accent: #232325;
+    --sidebar-accent-foreground: #ededed;
+    --sidebar-border: rgb(237 237 237 / 8%);
+    --sidebar-ring: #d4e78a;
 }
 
 @layer base {
@@ -180,5 +188,5 @@
 /* Money columns line up digit by digit. */
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* The hero panel: dark in light mode, iridescent in dark mode (see --hero). */
+/* The Overview hero surface (a plain card in both themes). */
 .bg-hero { background: var(--hero); }

@@ -1,6 +1,5 @@
 import { ArcElement, BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js'
-import { useTheme } from 'next-themes'
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 
 Chart.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
@@ -26,9 +25,22 @@ function toRgba(color: string): string {
 
 const colorVar = (name: string) => toRgba(cssVar(name))
 
-/** Theme colours for Chart.js, re-read when the theme changes (canvas does not follow CSS on its own). */
+/**
+ * The page's light/dark state as next-themes actually applied it: the class on <html>.
+ * next-themes updates its React state first and swaps the class a moment later, so reading the CSS
+ * colours when `resolvedTheme` changes gets the previous theme's values. Watching the class itself
+ * means the colours are re-read only after the new theme is really on the page.
+ */
+function subscribeToThemeClass(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
+  return () => observer.disconnect()
+}
+const themeClass = () => document.documentElement.className
+
+/** Theme colours for Chart.js (canvas does not follow CSS on its own), re-read after every theme switch. */
 export function useChartTheme() {
-  const { resolvedTheme } = useTheme()
+  const appliedTheme = useSyncExternalStore(subscribeToThemeClass, themeClass)
   return useMemo(
     () => ({
       text: colorVar('--muted-foreground'),
@@ -39,10 +51,12 @@ export function useChartTheme() {
       income: colorVar('--chart-income'),
       spent: colorVar('--chart-spent'),
       track: colorVar('--chart-track'),
+      neutral: colorVar('--chart-neutral'),
       foreground: colorVar('--card-foreground'),
       font: { family: "'Geist Variable', system-ui, sans-serif", size: 12 },
     }),
+    // appliedTheme is the trigger: the values come from the DOM, not from React state
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [resolvedTheme],
+    [appliedTheme],
   )
 }

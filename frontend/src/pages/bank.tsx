@@ -34,7 +34,7 @@ function ConnectionCard({ c }: { c: BankConnection }) {
   const badge = c.expired ? (
     <Badge variant="destructive">Access expired</Badge>
   ) : c.expiringSoon ? (
-    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400">{c.daysLeft} days left</Badge>
+    <Badge variant="outline">{c.daysLeft} days left</Badge>
   ) : (
     <Badge variant="secondary">
       <CheckCircle2Icon className="text-positive" /> Active · {c.daysLeft} days left

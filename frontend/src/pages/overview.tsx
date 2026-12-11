@@ -28,9 +28,9 @@ function BalanceCard() {
     <div className="flex flex-col gap-1 rounded-[1.4rem] bg-hero-card p-5 text-hero-card-foreground">
       <span className="text-sm opacity-70">{data && data.accounts.length > 1 ? `Balance · ${data.accounts.length} accounts` : 'Available balance'}</span>
       {balance.isPending ? (
-        <Skeleton className="h-10 w-48 bg-white/10" />
+        <Skeleton className="h-10 w-48 bg-background" />
       ) : !data || data.empty ? (
-        <Link to="/bank" className="mt-1 inline-flex items-center gap-2 self-start rounded-full bg-hero-card-foreground px-4 py-2 text-sm font-medium text-neutral-900">
+        <Link to="/bank" className="mt-1 inline-flex items-center gap-2 self-start rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85">
           <LandmarkIcon className="size-4" /> Connect your bank
         </Link>
       ) : (
@@ -50,12 +50,12 @@ function FlowTile({ label, amount, direction }: { label: string; amount?: number
   return (
     <div className="flex flex-col gap-3 rounded-[1.4rem] bg-hero-card p-4 text-hero-card-foreground">
       <span className="flex items-center gap-2 text-sm opacity-80">
-        <span className={cn('flex size-7 items-center justify-center rounded-full bg-white/10', direction === 'in' ? 'text-positive' : 'text-negative')}>
+        <span className={cn('flex size-7 items-center justify-center rounded-full bg-background', direction === 'in' ? 'text-positive' : 'text-negative')}>
           <Icon className="size-4" />
         </span>
         {label}
       </span>
-      {amount === undefined ? <Skeleton className="h-7 w-28 bg-white/10" /> : <Money amount={amount} className="text-xl font-medium" />}
+      {amount === undefined ? <Skeleton className="h-7 w-28 bg-background" /> : <Money amount={amount} className="text-xl font-medium" />}
     </div>
   )
 }
@@ -92,8 +92,8 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Hero: dark panel (light theme) or iridescent panel (dark theme) */}
-      <section className="flex flex-col gap-4 rounded-[2rem] bg-hero p-5 text-hero-foreground shadow-sm sm:p-6" aria-label="Summary">
+      {/* Hero: a plain card; the balance figure is the moment, not the surface */}
+      <section className="flex flex-col gap-4 rounded-[2rem] bg-hero p-5 text-hero-foreground ring-1 ring-foreground/8 sm:p-6" aria-label="Summary">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="font-heading text-3xl leading-tight font-light tracking-tight sm:text-4xl">
             {greeting()},<br />
@@ -121,7 +121,8 @@ export function OverviewPage() {
         <ActionTile kicker="Manage" title="Bank" icon={<LandmarkIcon className="size-5" />} to="/bank" />
       </div>
 
-      {/* grid-cols-1: on phones the column must not grow to fit long text or the chart canvas */}
+      {/* grid-cols-1: on phones the column must not grow to fit long text or the chart canvas.
+          Desktop: spending report and trend share a row; history spans the full width below. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
@@ -130,7 +131,7 @@ export function OverviewPage() {
           </CardHeader>
           <CardContent>
             {!s ? (
-              <Skeleton className="h-52 w-full rounded-2xl" />
+              <Skeleton className="h-36 w-full rounded-2xl" />
             ) : s.byCategory.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">Nothing spent this month yet.</p>
             ) : (
@@ -139,48 +140,47 @@ export function OverviewPage() {
           </CardContent>
         </Card>
 
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Last 6 months</CardTitle>
-              <CardDescription>Income against spending, month by month.</CardDescription>
-            </CardHeader>
-            <CardContent>{s ? <TrendBar trend={s.trend} /> : <Skeleton className="h-64 w-full rounded-2xl" />}</CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Transaction history</CardTitle>
-              <CardAction>
-                <Link to={`/transactions${month === currentMonth() ? '' : `?month=${month}`}`} className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline">
-                  See all <ArrowRightIcon className="size-3.5" />
-                </Link>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              {transactions.isPending ? (
-                <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full rounded-2xl" />)}</div>
-              ) : recent.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">No transactions this month. Press Sync to import.</p>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {recent.map((t) => (
-                    <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
-                      <PayeeAvatar t={t} />
-                      <div className="min-w-0 flex-1">
-                        <Payee t={t} />
-                      </div>
-                      <div className="flex flex-col items-end gap-0.5">
-                        <Amount t={t} />
-                        <span className="text-xs text-muted-foreground">{formatDay(t.bookingDate)}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        <Card className="min-w-0 lg:col-span-3">
+          <CardHeader>
+            <CardTitle className="text-base">Last 6 months</CardTitle>
+            <CardDescription>Income against spending, month by month.</CardDescription>
+          </CardHeader>
+          <CardContent>{s ? <TrendBar trend={s.trend} /> : <Skeleton className="h-64 w-full rounded-2xl" />}</CardContent>
+        </Card>
+
+        <Card className="min-w-0 lg:col-span-5">
+          <CardHeader>
+            <CardTitle className="text-base">Transaction history</CardTitle>
+            <CardAction>
+              <Link to={`/transactions${month === currentMonth() ? '' : `?month=${month}`}`} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                See all <ArrowRightIcon className="size-3.5" />
+              </Link>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            {transactions.isPending ? (
+              <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full rounded-2xl" />)}</div>
+            ) : recent.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No transactions this month. Press Sync to import.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {recent.map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
+                    <PayeeAvatar t={t} />
+                    <div className="min-w-0 flex-1">
+                      <Payee t={t} />
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5">
+                      <Amount t={t} />
+                      <span className="text-xs text-muted-foreground">{formatDay(t.bookingDate)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   )
