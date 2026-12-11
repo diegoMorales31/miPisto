@@ -27,7 +27,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getBindingResult()
+                .getFieldErrors().stream().findFirst()
+                .map(e -> e.getField() + ": " + e.getDefaultMessage()).orElse("Invalid request"));
         problem.setProperty("errors", ex.getBindingResult().getFieldErrors().stream()
                 .map(e -> e.getField() + ": " + e.getDefaultMessage())
                 .toList());
@@ -42,6 +44,12 @@ public class GlobalExceptionHandler {
     /** A broken account rule; the message is meant for the user. */
     @ExceptionHandler(AccountException.class)
     public ProblemDetail handleAccount(AccountException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    /** A broken plan rule (e.g. taking out more than was set apart); the message is meant for the user. */
+    @ExceptionHandler(PlanException.class)
+    public ProblemDetail handlePlan(PlanException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 

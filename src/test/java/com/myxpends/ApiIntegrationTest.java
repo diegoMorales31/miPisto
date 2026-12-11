@@ -25,6 +25,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -173,5 +174,47 @@ class ApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"a new long password\",\"confirmPassword\":\"a new long password\"}"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void plansCreateAddMoneyEditAndDelete() throws Exception {
+        String created = mvc.perform(post("/api/plans").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Trip to Japan\",\"targetAmount\":5000,\"savedAmount\":3200,\"dueDate\":\"2099-06-15\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.progress").value(64))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(created.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mvc.perform(post("/api/plans/{id}/money", id).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"amount\":1800}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REACHED"))
+                .andExpect(jsonPath("$.progress").value(100));
+        mvc.perform(post("/api/plans/{id}/money", id).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"amount\":-6000}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("at most 5000.00")));
+        mvc.perform(put("/api/plans/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Japan, 2 weeks\",\"targetAmount\":7000,\"savedAmount\":5000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Japan, 2 weeks"))
+                .andExpect(jsonPath("$.dueDate").doesNotExist())
+                .andExpect(jsonPath("$.progress").value(71));
+        mvc.perform(get("/api/plans")).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(delete("/api/plans/{id}", id).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/plans")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void planValidationMessagesAreReadable() throws Exception {
+        mvc.perform(post("/api/plans").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"targetAmount\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", hasSize(2)));
+        mvc.perform(post("/api/plans").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Bike\",\"targetAmount\":10.555}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("2 decimals")));
+        mvc.perform(post("/api/plans/{id}/money", 424242).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"amount\":5}"))
+                .andExpect(status().isNotFound());
     }
 }

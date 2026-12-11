@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { MinusCircleIcon } from 'lucide-react'
+import { createElement } from 'react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import type {
@@ -8,6 +10,8 @@ import type {
   Category,
   MonthSummary,
   MonthTransactions,
+  Plan,
+  PlanInput,
   Transaction,
   YearMonth,
 } from '@/lib/types'
@@ -78,5 +82,50 @@ export function useSync() {
       client.invalidateQueries()
     },
     onError: (e: Error) => toast.error('Sync failed', { description: e.message }),
+  })
+}
+
+export const usePlans = () =>
+  useQuery({ queryKey: ['plans'], queryFn: () => api.get<Plan[]>('/api/plans') })
+
+/** Creates a plan, or updates it when an id is given. */
+export function useSavePlan() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: number; input: PlanInput }) =>
+      id === undefined ? api.post<Plan>('/api/plans', input) : api.put<Plan>(`/api/plans/${id}`, input),
+    onSuccess: (plan, { id }) => {
+      toast.success(id === undefined ? `Plan "${plan.name}" created` : 'Plan saved')
+      client.invalidateQueries({ queryKey: ['plans'] })
+    },
+  })
+}
+
+export function useAddMoney() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, amount }: { id: number; amount: number }) => api.post<Plan>(`/api/plans/${id}/money`, { amount }),
+    onSuccess: (plan, { amount }) => {
+      const description = `${plan.name}: ${plan.progress}% saved.`
+      if (amount < 0) {
+        // Red like an error (sonner's richColors), but with a minus icon: money left the plan, nothing failed.
+        toast.error('Money taken out', { description, icon: createElement(MinusCircleIcon, { className: 'size-4' }) })
+      } else {
+        toast.success(plan.status === 'REACHED' ? `Goal reached for "${plan.name}"` : 'Money set apart', { description })
+      }
+      client.invalidateQueries({ queryKey: ['plans'] })
+    },
+  })
+}
+
+export function useDeletePlan() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (plan: Plan) => api.delete(`/api/plans/${plan.id}`),
+    onSuccess: (_, plan) => {
+      toast.success(`Plan "${plan.name}" deleted`)
+      client.invalidateQueries({ queryKey: ['plans'] })
+    },
+    onError: (e: Error) => toast.error('Could not delete the plan', { description: e.message }),
   })
 }

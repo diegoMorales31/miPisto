@@ -89,3 +89,26 @@ export interface Bank {
   country: string
   beta: boolean | null
 }
+
+export type PlanStatus = 'ACTIVE' | 'OVERDUE' | 'REACHED'
+
+/** A savings plan ("My plans"). progress is a whole percent, 0–100. */
+export interface Plan {
+  id: number
+  name: string
+  targetAmount: number
+  savedAmount: number
+  dueDate: string | null // "2027-06-15"
+  progress: number
+  remaining: number
+  daysLeft: number | null
+  monthlyNeeded: number | null
+  status: PlanStatus
+}
+
+export interface PlanInput {
+  name: string
+  targetAmount: number
+  savedAmount: number
+  dueDate: string | null
+}

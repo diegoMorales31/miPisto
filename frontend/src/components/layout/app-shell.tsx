@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, LandmarkIcon, LayoutDashboardIcon, LogOutIcon, UserIcon } from 'lucide-react'
+import { ArrowLeftRightIcon, LandmarkIcon, LayoutDashboardIcon, LogOutIcon, PiggyBankIcon, UserIcon } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { MobileTabBar, type TabItem } from './mobile-tab-bar'
 const NAV: TabItem[] = [
   { to: '/', label: 'Overview', icon: LayoutDashboardIcon, end: true },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRightIcon, end: false },
+  { to: '/plans', label: 'My plans', icon: PiggyBankIcon, end: false },
   { to: '/bank', label: 'Bank', icon: LandmarkIcon, end: false },
   { to: '/account', label: 'Account', icon: UserIcon, end: false },
 ]
