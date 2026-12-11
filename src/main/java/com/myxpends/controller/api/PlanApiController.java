@@ -2,6 +2,7 @@ package com.myxpends.controller.api;
 
 import com.myxpends.dto.AddMoneyRequest;
 import com.myxpends.dto.PlanDto;
+import com.myxpends.dto.PlanFundsDto;
 import com.myxpends.dto.PlanRequest;
 import com.myxpends.service.PlanService;
 import jakarta.validation.Valid;
@@ -32,6 +33,12 @@ public class PlanApiController {
     @GetMapping
     public List<PlanDto> list() {
         return planService.findAll();
+    }
+
+    /** Bank balance, total set apart and what is free to set apart or spend. */
+    @GetMapping("/funds")
+    public PlanFundsDto funds() {
+        return planService.funds();
     }
 
     @PostMapping

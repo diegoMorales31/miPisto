@@ -1,11 +1,14 @@
 package com.myxpends.service.impl;
 
+import com.myxpends.dto.BalanceSummaryDto;
 import com.myxpends.dto.PlanDto;
+import com.myxpends.dto.PlanFundsDto;
 import com.myxpends.dto.PlanDto.PlanStatus;
 import com.myxpends.dto.PlanRequest;
 import com.myxpends.entity.SavingPlan;
 import com.myxpends.exception.PlanException;
 import com.myxpends.repository.SavingPlanRepository;
+import com.myxpends.service.BalanceService;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -14,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +32,23 @@ class PlanServiceImplTest {
     /** "Today" is 10 Dec 2026. */
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), MADRID);
     private final SavingPlanRepository repository = mock(SavingPlanRepository.class);
-    private final PlanServiceImpl service = new PlanServiceImpl(repository, clock);
+    private final BalanceService balanceService = mock(BalanceService.class);
+    private final PlanServiceImpl service = new PlanServiceImpl(repository, balanceService, clock);
+
+    {
+        noBalanceKnown();
+    }
+
+    private void noBalanceKnown() {
+        when(balanceService.getSummary()).thenReturn(new BalanceSummaryDto(Map.of(), List.of(), null));
+    }
+
+    /** Bank balance of `balance` € with `setApart` € already in plans. */
+    private void balance(String balance, String setApart) {
+        when(balanceService.getSummary()).thenReturn(new BalanceSummaryDto(
+                Map.of("EUR", new BigDecimal(balance)), List.of(), Instant.parse("2026-12-10T07:00:00Z")));
+        when(repository.totalSaved()).thenReturn(new BigDecimal(setApart));
+    }
 
     private SavingPlan plan(String name, String target, String saved, String due) {
         return new SavingPlan(name, new BigDecimal(target), new BigDecimal(saved),
@@ -103,5 +123,67 @@ class PlanServiceImplTest {
         PlanDto dto = service.create(new PlanRequest("  New car  ", new BigDecimal("9000"), null, null));
         assertThat(dto.name()).isEqualTo("New car");
         assertThat(dto.savedAmount()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void cannotSetApartMoreThanTheBalanceAcrossAllPlans() {
+        balance("3240.57", "2000.00");
+        SavingPlan p = plan("Japan", "5000", "2000", null);
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+
+        assertThatThrownBy(() -> service.addMoney(1L, new BigDecimal("1240.58")))
+                .isInstanceOf(PlanException.class)
+                .hasMessage("You can set apart at most 1.240,57 € more: your balance is 3.240,57 € and 2.000,00 € is already set apart in your plans.");
+        assertThat(p.getSavedAmount()).isEqualByComparingTo("2000");
+
+        assertThat(service.addMoney(1L, new BigDecimal("1240.57")).savedAmount()).isEqualByComparingTo("3240.57");
+    }
+
+    @Test
+    void takingMoneyOutIsAlwaysAllowedEvenWhenOverTheBalance() {
+        balance("100.00", "500.00"); // spent since setting apart: more set apart than in the account
+        SavingPlan p = plan("Japan", "5000", "500", null);
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        assertThat(service.addMoney(1L, new BigDecimal("-50")).savedAmount()).isEqualByComparingTo("450");
+        assertThatThrownBy(() -> service.addMoney(1L, new BigDecimal("0.01"))).hasMessageContaining("at most 0,00 € more");
+    }
+
+    @Test
+    void createAndEditCountOnlyTheIncrease() {
+        balance("1000.00", "600.00");
+        when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
+        assertThatThrownBy(() -> service.create(new PlanRequest("Bike", new BigDecimal("800"), new BigDecimal("400.01"), null)))
+                .hasMessageContaining("at most 400,00 € more");
+        assertThat(service.create(new PlanRequest("Bike", new BigDecimal("800"), new BigDecimal("400"), null)).savedAmount())
+                .isEqualByComparingTo("400");
+
+        SavingPlan p = plan("Japan", "5000", "600", null); // these 600 are part of the 600 set apart
+        when(repository.findById(2L)).thenReturn(Optional.of(p));
+        assertThat(service.update(2L, new PlanRequest("Japan", new BigDecimal("5000"), new BigDecimal("1000"), null)).savedAmount())
+                .isEqualByComparingTo("1000");
+        assertThatThrownBy(() -> service.update(2L, new PlanRequest("Japan", new BigDecimal("5000"), new BigDecimal("1400.01"), null)))
+                .isInstanceOf(PlanException.class);
+    }
+
+    @Test
+    void withoutABankBalanceThereIsNoLimit() {
+        noBalanceKnown();
+        SavingPlan p = plan("Japan", "5000", "0", null);
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        assertThat(service.addMoney(1L, new BigDecimal("99999")).savedAmount()).isEqualByComparingTo("99999");
+    }
+
+    @Test
+    void fundsShowBalanceSetApartAndFree() {
+        balance("3240.57", "2000.00");
+        PlanFundsDto funds = service.funds();
+        assertThat(funds.balance()).isEqualByComparingTo("3240.57");
+        assertThat(funds.setApart()).isEqualByComparingTo("2000.00");
+        assertThat(funds.free()).isEqualByComparingTo("1240.57");
+
+        noBalanceKnown();
+        when(repository.totalSaved()).thenReturn(new BigDecimal("300"));
+        assertThat(service.funds().balance()).isNull();
+        assertThat(service.funds().free()).isNull();
     }
 }

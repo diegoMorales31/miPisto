@@ -1,5 +1,5 @@
 import { formatMoney } from './format'
-import type { Plan } from './types'
+import type { Plan, PlanFunds } from './types'
 
 /** "2027-06-15" → "15 Jun 2027" */
 export function formatDueDate(iso: string): string {
@@ -38,4 +38,18 @@ export function dueIn(daysLeft: number): string {
   if (daysLeft === 1) return 'tomorrow'
   if (daysLeft > 0) return `in ${plural(daysLeft, 'day')}`
   return `${plural(-daysLeft, 'day')} ago`
+}
+
+/**
+ * How much more can be set apart: what is free in the account, never below zero.
+ * null when the balance is unknown (no bank connected), which means there is no limit to check.
+ */
+export function freeToSetApart(funds: PlanFunds | undefined): number | null {
+  if (!funds || funds.free === null) return null
+  return Math.max(0, funds.free)
+}
+
+/** The same sentence the server sends when a plan would go over the balance. */
+export function overBalanceMessage(funds: PlanFunds): string {
+  return `You can set apart at most ${formatMoney(Math.max(0, funds.free ?? 0))} more: your balance is ${formatMoney(funds.balance ?? 0)} and ${formatMoney(funds.setApart)} is already set apart in your plans.`
 }

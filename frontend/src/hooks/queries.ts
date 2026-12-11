@@ -11,6 +11,7 @@ import type {
   MonthSummary,
   MonthTransactions,
   Plan,
+  PlanFunds,
   PlanInput,
   Transaction,
   YearMonth,
@@ -85,8 +86,12 @@ export function useSync() {
   })
 }
 
+/** Balance vs money set apart. Keyed under 'plans', so every plan change refreshes it too. */
+export const usePlanFunds = () =>
+  useQuery({ queryKey: ['plans', 'funds'], queryFn: () => api.get<PlanFunds>('/api/plans/funds') })
+
 export const usePlans = () =>
-  useQuery({ queryKey: ['plans'], queryFn: () => api.get<Plan[]>('/api/plans') })
+  useQuery({ queryKey: ['plans', 'list'], queryFn: () => api.get<Plan[]>('/api/plans') })
 
 /** Creates a plan, or updates it when an id is given. */
 export function useSavePlan() {

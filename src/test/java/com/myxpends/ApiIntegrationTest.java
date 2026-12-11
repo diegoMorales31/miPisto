@@ -200,6 +200,11 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.dueDate").doesNotExist())
                 .andExpect(jsonPath("$.progress").value(71));
         mvc.perform(get("/api/plans")).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/plans/funds"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.setApart").value(5000))
+                .andExpect(jsonPath("$.balance").doesNotExist())
+                .andExpect(jsonPath("$.free").doesNotExist());
         mvc.perform(delete("/api/plans/{id}", id).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/plans")).andExpect(jsonPath("$", hasSize(0)));
     }

@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAddMoney } from '@/hooks/queries'
+import { useAddMoney, usePlanFunds } from '@/hooks/queries'
 import { formatMoney } from '@/lib/format'
-import { parseAmount } from '@/lib/plans'
+import { freeToSetApart, overBalanceMessage, parseAmount } from '@/lib/plans'
 import type { Plan } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +15,8 @@ const QUICK = [20, 50, 100, 200]
 /** Set money apart for a plan, or take some out. */
 export function AddMoneyDialog({ plan, onOpenChange }: { plan: Plan | null; onOpenChange: (open: boolean) => void }) {
   const add = useAddMoney()
+  const funds = usePlanFunds().data
+  const free = freeToSetApart(funds)
   const [mode, setMode] = useState<'add' | 'take'>('add')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -31,6 +33,7 @@ export function AddMoneyDialog({ plan, onOpenChange }: { plan: Plan | null; onOp
     e.preventDefault()
     if (value === null || value === 0) return setError('Enter an amount, e.g. 50 or 120,50.')
     if (mode === 'take' && value > plan.savedAmount) return setError(`You can take out at most ${formatMoney(plan.savedAmount)}.`)
+    if (mode === 'add' && free !== null && funds && value > free) return setError(overBalanceMessage(funds))
     setError(null)
     add.mutate({ id: plan.id, amount: mode === 'add' ? value : -value }, { onSuccess: () => onOpenChange(false), onError: (err) => setError(err.message) })
   }
@@ -63,9 +66,15 @@ export function AddMoneyDialog({ plan, onOpenChange }: { plan: Plan | null; onOp
             <Input id="money-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="50" autoFocus className="text-lg" />
             <div className="flex flex-wrap gap-1.5">
               {QUICK.map((q) => (
-                <Button key={q} type="button" variant="secondary" size="sm" onClick={() => setAmount(String(q))}>{q} €</Button>
+                <Button key={q} type="button" variant="secondary" size="sm" onClick={() => setAmount(String(q))}
+                  disabled={mode === 'add' && free !== null && q > free}>{q} €</Button>
               ))}
             </div>
+            {mode === 'add' && (
+              <p className="text-xs text-muted-foreground" data-testid="free-to-set-apart">
+                {free === null ? 'Connect your bank to check this against your balance.' : <>Free to set apart: <span className="font-medium text-foreground tabular">{formatMoney(free)}</span></>}
+              </p>
+            )}
           </div>
           {preview !== null && value !== 0 && preview >= 0 && (
             <p className="text-sm text-muted-foreground">

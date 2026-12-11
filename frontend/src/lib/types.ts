@@ -112,3 +112,10 @@ export interface PlanInput {
   savedAmount: number
   dueDate: string | null
 }
+
+/** Bank balance (EUR) against the money set apart in plans; balance and free are null without a known balance. */
+export interface PlanFunds {
+  balance: number | null
+  setApart: number
+  free: number | null
+}

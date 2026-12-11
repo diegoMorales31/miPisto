@@ -8,8 +8,8 @@ import { MonthSwitcher, useMonth } from '@/components/month-switcher'
 import { Amount, Payee, PayeeAvatar } from '@/components/transaction-row-parts'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useBalance, useMe, useSummary, useSync, useTransactions } from '@/hooks/queries'
-import { formatDateTime, formatDay, formatMonth, formatSignedMoney } from '@/lib/format'
+import { useBalance, useMe, usePlanFunds, useSummary, useSync, useTransactions } from '@/hooks/queries'
+import { formatDateTime, formatDay, formatMoney, formatMonth, formatSignedMoney } from '@/lib/format'
 import { currentMonth } from '@/lib/month'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +18,26 @@ function greeting(hour = new Date().getHours()): string {
   if (hour < 13) return 'Good morning'
   if (hour < 20) return 'Good afternoon'
   return 'Good evening'
+}
+
+/** "Set apart for plans" and "Free to spend" under the balance; hidden without plans or a known balance. */
+function PlanFundsLines() {
+  const funds = usePlanFunds().data
+  if (!funds || funds.balance === null || funds.free === null || funds.setApart <= 0) return null
+  const over = funds.free < 0
+  return (
+    <dl className="mt-2 flex flex-col gap-1 border-t border-foreground/8 pt-3 text-sm">
+      <div className="flex items-baseline justify-between gap-3">
+        <dt className="text-muted-foreground">Set apart for plans</dt>
+        <dd className="tabular">−{formatMoney(funds.setApart)}</dd>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <dt className="font-medium">Free to spend</dt>
+        <dd className={cn('font-semibold tabular', over && 'text-negative')}>{over ? `−${formatMoney(-funds.free)}` : formatMoney(funds.free)}</dd>
+      </div>
+      {over && <p className="text-xs text-negative">More set apart than in your account. Take some money out of a plan.</p>}
+    </dl>
+  )
 }
 
 /** The balance card inside the hero: label, big amount with dimmed cents, when it was last updated. */
@@ -38,7 +58,8 @@ function BalanceCard() {
           {Object.entries(data.totals).map(([currency, amount]) => (
             <Money key={currency} amount={amount} currency={currency} className="text-4xl font-semibold tracking-tight sm:text-5xl" />
           ))}
-          {data.updatedAt && <span className="text-xs opacity-55">Updated {formatDateTime(data.updatedAt)}</span>}
+          <PlanFundsLines />
+          {data.updatedAt && <span className="mt-1 text-xs opacity-55">Updated {formatDateTime(data.updatedAt)}</span>}
         </>
       )}
     </div>

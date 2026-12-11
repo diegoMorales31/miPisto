@@ -1,6 +1,7 @@
 package com.myxpends.service;
 
 import com.myxpends.dto.PlanDto;
+import com.myxpends.dto.PlanFundsDto;
 import com.myxpends.dto.PlanRequest;
 
 import java.math.BigDecimal;
@@ -19,4 +20,7 @@ public interface PlanService {
     PlanDto addMoney(Long id, BigDecimal amount);
 
     void delete(Long id);
+
+    /** Bank balance (EUR), total set apart in plans, and what is left free. */
+    PlanFundsDto funds();
 }

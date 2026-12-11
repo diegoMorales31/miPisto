@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueIn, formatDueDate, parseAmount, planStatusLine } from './plans'
+import { dueIn, formatDueDate, freeToSetApart, overBalanceMessage, parseAmount, planStatusLine } from './plans'
 import type { Plan } from './types'
 
 const plain = (s: string) => s.replace(/[  ]/g, ' ')
@@ -43,5 +43,18 @@ describe('dates', () => {
     expect(dueIn(1)).toBe('tomorrow')
     expect(dueIn(30)).toBe('in 30 days')
     expect(dueIn(-1)).toBe('1 day ago')
+  })
+})
+
+describe('freeToSetApart', () => {
+  it('is what is free in the account, never negative, and null without a balance', () => {
+    expect(freeToSetApart({ balance: 3240.57, setApart: 2000, free: 1240.57 })).toBe(1240.57)
+    expect(freeToSetApart({ balance: 100, setApart: 500, free: -400 })).toBe(0)
+    expect(freeToSetApart({ balance: null, setApart: 300, free: null })).toBeNull()
+    expect(freeToSetApart(undefined)).toBeNull()
+  })
+  it('explains the limit like the server does', () => {
+    expect(plain(overBalanceMessage({ balance: 3240.57, setApart: 2000, free: 1240.57 }))).toBe(
+      'You can set apart at most 1.240,57 € more: your balance is 3.240,57 € and 2.000,00 € is already set apart in your plans.')
   })
 })

@@ -3,8 +3,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useSavePlan } from '@/hooks/queries'
-import { parseAmount } from '@/lib/plans'
+import { usePlanFunds, useSavePlan } from '@/hooks/queries'
+import { formatMoney } from '@/lib/format'
+import { freeToSetApart, overBalanceMessage, parseAmount } from '@/lib/plans'
 import type { Plan } from '@/lib/types'
 
 const toText = (n: number) => (n === 0 ? '' : String(n).replace('.', ','))
@@ -12,6 +13,10 @@ const toText = (n: number) => (n === 0 ? '' : String(n).replace('.', ','))
 /** Create a plan (no `plan`) or edit one. */
 export function PlanFormDialog({ open, onOpenChange, plan }: { open: boolean; onOpenChange: (open: boolean) => void; plan?: Plan }) {
   const save = useSavePlan()
+  const funds = usePlanFunds().data
+  // What this plan may hold at most: what is free now plus what it already holds (when editing).
+  const free = freeToSetApart(funds)
+  const maxForThisPlan = free === null ? null : free + (plan?.savedAmount ?? 0)
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
   const [saved, setSaved] = useState('')
@@ -34,6 +39,7 @@ export function PlanFormDialog({ open, onOpenChange, plan }: { open: boolean; on
     if (!name.trim()) return setError('Give the plan a name.')
     if (targetAmount === null || targetAmount <= 0) return setError('Enter the amount you want to save, e.g. 1.500 or 1500,50.')
     if (savedAmount === null) return setError('The amount already set apart is not a valid amount.')
+    if (maxForThisPlan !== null && funds && savedAmount > maxForThisPlan + 1e-9) return setError(overBalanceMessage(funds))
     setError(null)
     save.mutate(
       { id: plan?.id, input: { name: name.trim(), targetAmount, savedAmount, dueDate: due || null } },
@@ -61,6 +67,7 @@ export function PlanFormDialog({ open, onOpenChange, plan }: { open: boolean; on
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="plan-saved">Already set apart (€)</Label>
               <Input id="plan-saved" inputMode="decimal" value={saved} onChange={(e) => setSaved(e.target.value)} placeholder="0" />
+              {maxForThisPlan !== null && <span className="text-xs text-muted-foreground">Up to {formatMoney(maxForThisPlan)}</span>}
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
