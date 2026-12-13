@@ -100,4 +100,26 @@ class EnableBankingClientTest {
                 .hasMessageContaining("HTTP 401")
                 .hasMessageContaining("Invalid JWT");
     }
+
+    @Test
+    void expiredSessionKeepsTheErrorCodeSoTheAppCanAskToReconnect() {
+        server.expect(requestTo(API + "/accounts/acc-1/balances"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\":401,\"message\":\"Session expired\",\"error\":\"EXPIRED_SESSION\",\"detail\":null}"));
+
+        assertThatThrownBy(() -> client.getBalances("acc-1"))
+                .isInstanceOfSatisfying(BankConnectionException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo("EXPIRED_SESSION");
+                    assertThat(e.isSessionGone()).isTrue();
+                    assertThat(e.userReason()).startsWith("bank access has expired");
+                });
+    }
+
+    @Test
+    void errorCodeIsReadFromTheBody() {
+        assertThat(EnableBankingClient.errorCode("{\"error\": \"ASPSP_RATE_LIMIT_EXCEEDED\"}")).isEqualTo("ASPSP_RATE_LIMIT_EXCEEDED");
+        assertThat(EnableBankingClient.errorCode("{\"message\":\"Invalid JWT\"}")).isNull();
+        assertThat(EnableBankingClient.errorCode(null)).isNull();
+    }
 }

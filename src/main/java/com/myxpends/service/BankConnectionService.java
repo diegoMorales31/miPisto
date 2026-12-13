@@ -26,6 +26,6 @@ public interface BankConnectionService {
      */
     int completeConnection(String code, String state, String error, String errorDescription);
 
-    /** Active connections, newest first. */
+    /** Active connections and ones the bank ended (to reconnect), newest first. */
     List<BankConnectionDto> findActive();
 }

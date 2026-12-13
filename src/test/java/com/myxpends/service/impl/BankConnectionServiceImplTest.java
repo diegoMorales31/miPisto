@@ -104,7 +104,7 @@ class BankConnectionServiceImplTest {
         BankConnection old = new BankConnection("Mock ASPSP", "ES", "s0");
         old.activate("old-session", NOW.plusSeconds(3600));
         when(repository.findByState("s1")).thenReturn(Optional.of(pending));
-        when(repository.findByStatusAndAspspNameAndAspspCountry(ConnectionStatus.ACTIVE, "Mock ASPSP", "ES"))
+        when(repository.findByStatusInAndAspspNameAndAspspCountry(BankConnectionServiceImpl.SHOWN_STATUSES, "Mock ASPSP", "ES"))
                 .thenReturn(List.of(old));
         when(client.createSession("code")).thenReturn(new SessionResponse("session-1",
                 List.of(new SessionResponse.Account("u-1", new SessionResponse.AccountId("ES9121000418450200051332"),

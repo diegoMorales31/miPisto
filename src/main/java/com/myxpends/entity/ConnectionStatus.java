@@ -8,5 +8,7 @@ public enum ConnectionStatus {
     /** User cancelled or the bank refused. */
     FAILED,
     /** A newer connection to the same bank took over. */
-    REPLACED
+    REPLACED,
+    /** The bank ended access before validUntil (expired or revoked session); the user must reconnect. */
+    EXPIRED
 }

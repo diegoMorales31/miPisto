@@ -47,9 +47,11 @@ function ConnectionCard({ c }: { c: BankConnection }) {
           <CardTitle className="flex items-center gap-2"><LandmarkIcon className="size-4 text-muted-foreground" />{c.bankName}</CardTitle>
           {badge}
         </div>
-        {(c.expired || c.expiringSoon) && (
+        {c.expired ? (
+          <CardDescription>Your bank ended access, so new transactions and your balance can't be read. Reconnect below to keep syncing.</CardDescription>
+        ) : c.expiringSoon ? (
           <CardDescription>Banks allow access for at most 180 days. Reconnect below to keep syncing.</CardDescription>
-        )}
+        ) : null}
       </CardHeader>
       {c.accounts.length > 0 && (
         <CardContent>

@@ -63,10 +63,15 @@ public class BalanceServiceImpl implements BalanceService {
                 account.updateBalance(new BigDecimal(balance.balanceAmount().amount()),
                         balance.balanceAmount().currency(), now);
                 updated++;
-            } catch (BankConnectionException | NumberFormatException e) {
+            } catch (BankConnectionException e) {
                 // Keep the last known balance; one failing account must not hide the others.
                 log.error("Enable Banking account {}: could not refresh balance: {}",
                         account.getIbanMasked(), e.getMessage());
+                if (e.isSessionGone()) {
+                    account.getConnection().markExpired();
+                }
+            } catch (NumberFormatException e) {
+                log.error("Enable Banking account {}: unreadable balance: {}", account.getIbanMasked(), e.getMessage());
             }
         }
         return updated;
@@ -78,7 +83,10 @@ public class BalanceServiceImpl implements BalanceService {
         Map<String, BigDecimal> totals = new TreeMap<>();
         List<AccountBalance> rows = new ArrayList<>();
         Instant oldest = null;
-        for (BankAccount account : accountRepository.findByBalanceIsNotNullOrderByNameAsc()) {
+        boolean accessExpired = false;
+        for (BankAccount account : accountRepository.findByBalanceIsNotNullAndConnectionStatusInOrderByNameAsc(
+                List.of(ConnectionStatus.ACTIVE, ConnectionStatus.EXPIRED))) {
+            accessExpired |= account.getConnection().getStatus() == ConnectionStatus.EXPIRED;
             rows.add(new AccountBalance(account.getName(), account.getIbanMasked(),
                     account.getBalance(), account.getBalanceCurrency()));
             totals.merge(account.getBalanceCurrency(), account.getBalance(), BigDecimal::add);
@@ -86,7 +94,7 @@ public class BalanceServiceImpl implements BalanceService {
                 oldest = account.getBalanceUpdatedAt();
             }
         }
-        return new BalanceSummaryDto(totals, rows, oldest);
+        return new BalanceSummaryDto(totals, rows, oldest, accessExpired);
     }
 
     /** The most useful balance in the list: by {@link #PREFERRED_TYPES}, else the first one with an amount. */

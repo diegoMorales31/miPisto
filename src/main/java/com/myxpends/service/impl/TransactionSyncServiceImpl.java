@@ -1,6 +1,8 @@
 package com.myxpends.service.impl;
 
 import com.myxpends.dto.ImportedTransaction;
+import com.myxpends.dto.SourceResult;
+import com.myxpends.dto.SyncResultDto;
 import com.myxpends.entity.Transaction;
 import com.myxpends.integration.TransactionSource;
 import com.myxpends.repository.TransactionRepository;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -37,15 +40,19 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
 
     @Override
     @Transactional
-    public int sync(LocalDate from, LocalDate to) {
+    public SyncResultDto sync(LocalDate from, LocalDate to) {
         int imported = 0;
+        List<String> problems = new ArrayList<>();
         for (TransactionSource source : sources) {
             List<ImportedTransaction> fetched;
             try {
-                fetched = source.fetchTransactions(from, to);
+                SourceResult result = source.fetchTransactions(from, to);
+                fetched = result.transactions();
+                problems.addAll(result.problems());
             } catch (RuntimeException e) {
-                // One failing bank must not block the others.
+                // One failing source must not block the others; say so instead of reporting "up to date".
                 log.error("Could not fetch transactions from source '{}'", source.name(), e);
+                problems.add("Could not read transactions from " + source.name() + ". Try again later.");
                 continue;
             }
             for (ImportedTransaction t : fetched) {
@@ -61,7 +68,7 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
             log.info("Source '{}': {} fetched", source.name(), fetched.size());
         }
         balanceService.refreshBalances();
-        log.info("Sync {} → {}: {} new transactions", from, to, imported);
-        return imported;
+        log.info("Sync {} → {}: {} new transactions, {} problem(s)", from, to, imported, problems.size());
+        return new SyncResultDto(imported, List.copyOf(problems));
     }
 }

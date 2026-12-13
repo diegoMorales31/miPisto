@@ -1,5 +1,13 @@
 package com.myxpends.dto;
 
-/** Result of a manual sync. */
-public record SyncResultDto(int imported) {
+import java.util.List;
+
+/**
+ * Result of a sync.
+ *
+ * @param imported new transactions stored
+ * @param problems one readable line per bank that failed, e.g. "Banco Santander: bank access has expired…";
+ *                 empty when everything worked
+ */
+public record SyncResultDto(int imported, List<String> problems) {
 }

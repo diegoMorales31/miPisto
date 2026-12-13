@@ -64,6 +64,8 @@ export interface BalanceSummary {
   totals: Record<string, number>
   accounts: AccountBalance[]
   updatedAt: string | null
+  /** The bank ended access for an account: the balance is the last one known. */
+  accessExpired: boolean
   empty: boolean
 }
 
@@ -118,4 +120,10 @@ export interface PlanFunds {
   balance: number | null
   setApart: number
   free: number | null
+}
+
+/** Result of a sync: new transactions, and one readable line per bank that failed. */
+export interface SyncResult {
+  imported: number
+  problems: string[]
 }

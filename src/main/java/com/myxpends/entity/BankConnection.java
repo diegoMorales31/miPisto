@@ -82,6 +82,11 @@ public class BankConnection {
         this.status = ConnectionStatus.FAILED;
     }
 
+    /** The bank ended access early (Enable Banking answered EXPIRED_SESSION or similar). */
+    public void markExpired() {
+        this.status = ConnectionStatus.EXPIRED;
+    }
+
     public void replace() {
         this.status = ConnectionStatus.REPLACED;
     }

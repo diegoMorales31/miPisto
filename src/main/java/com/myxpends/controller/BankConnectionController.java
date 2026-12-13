@@ -48,7 +48,7 @@ public class BankConnectionController {
             try {
                 int accounts = service.completeConnection(code, state, error, errorDescription);
                 LocalDate today = LocalDate.now();
-                int imported = transactionSyncService.sync(today.minusDays(FIRST_SYNC_DAYS), today);
+                int imported = transactionSyncService.sync(today.minusDays(FIRST_SYNC_DAYS), today).imported();
                 result.put("connected", accounts);
                 result.put("imported", imported);
             } catch (BankConnectionException e) {

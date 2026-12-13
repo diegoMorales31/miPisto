@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MinusCircleIcon } from 'lucide-react'
 import { createElement } from 'react'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import type {
@@ -13,6 +14,7 @@ import type {
   Plan,
   PlanFunds,
   PlanInput,
+  SyncResult,
   Transaction,
   YearMonth,
 } from '@/lib/types'
@@ -74,13 +76,29 @@ export function useUpdateCategory() {
   })
 }
 
+const newTransactions = (n: number) => `${n} new transaction${n === 1 ? '' : 's'}`
+
+/**
+ * Sync with the bank. "You are up to date" only when every bank answered; otherwise a red message says
+ * what failed (e.g. expired access) and offers to reconnect.
+ */
 export function useSync() {
   const client = useQueryClient()
+  const navigate = useNavigate()
   return useMutation({
-    mutationFn: () => api.post<{ imported: number }>('/api/sync'),
-    onSuccess: ({ imported }) => {
-      toast.success(imported === 0 ? 'You are up to date' : `${imported} new transaction${imported === 1 ? '' : 's'}`)
+    mutationFn: () => api.post<SyncResult>('/api/sync'),
+    onSuccess: ({ imported, problems }) => {
       client.invalidateQueries()
+      if (problems.length > 0) {
+        const needsReconnect = problems.some((p) => p.includes('Reconnect'))
+        toast.error(imported > 0 ? `${newTransactions(imported)}, but not everything could be updated` : 'Your bank could not be updated', {
+          description: problems.join(' '),
+          duration: 10_000,
+          action: needsReconnect ? { label: 'Reconnect', onClick: () => navigate('/bank') } : undefined,
+        })
+        return
+      }
+      toast.success(imported === 0 ? 'You are up to date' : newTransactions(imported))
     },
     onError: (e: Error) => toast.error('Sync failed', { description: e.message }),
   })

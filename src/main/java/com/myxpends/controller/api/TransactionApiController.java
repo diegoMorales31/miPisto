@@ -59,6 +59,6 @@ public class TransactionApiController {
     @PostMapping("/sync")
     public SyncResultDto sync() {
         LocalDate today = LocalDate.now();
-        return new SyncResultDto(transactionSyncService.sync(today.minusDays(SYNC_DAYS), today));
+        return transactionSyncService.sync(today.minusDays(SYNC_DAYS), today);
     }
 }

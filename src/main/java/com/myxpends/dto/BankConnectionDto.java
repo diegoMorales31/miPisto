@@ -33,7 +33,9 @@ public record BankConnectionDto(
         return isActive() && daysLeft < 14;
     }
 
+    /** Past its end date, or ended early by the bank. */
     public boolean isExpired() {
-        return status == ConnectionStatus.ACTIVE && daysLeft != null && daysLeft < 0;
+        return status == ConnectionStatus.EXPIRED
+                || status == ConnectionStatus.ACTIVE && daysLeft != null && daysLeft < 0;
     }
 }

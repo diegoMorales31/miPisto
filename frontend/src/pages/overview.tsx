@@ -58,6 +58,12 @@ function BalanceCard() {
           {Object.entries(data.totals).map(([currency, amount]) => (
             <Money key={currency} amount={amount} currency={currency} className="text-4xl font-semibold tracking-tight sm:text-5xl" />
           ))}
+          {data.accessExpired && (
+            <p className="text-xs text-negative">
+              Bank access expired: this is the last balance received.{' '}
+              <Link to="/bank" className="font-medium underline underline-offset-2">Reconnect</Link>
+            </p>
+          )}
           <PlanFundsLines />
           {data.updatedAt && <span className="mt-1 text-xs opacity-55">Updated {formatDateTime(data.updatedAt)}</span>}
         </>

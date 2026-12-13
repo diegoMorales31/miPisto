@@ -28,7 +28,7 @@ class BankCallbackTest {
     @Test
     void successReportsAccountsAndImportedTransactions() {
         when(service.completeConnection("code", "state", null, null)).thenReturn(2);
-        when(sync.sync(any(), any())).thenReturn(57);
+        when(sync.sync(any(), any())).thenReturn(new com.myxpends.dto.SyncResultDto(57, java.util.List.of()));
         assertThat(controller(service).callback("code", "state", null, null))
                 .isEqualTo("redirect:/bank?connected=2&imported=57");
     }

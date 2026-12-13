@@ -40,13 +40,13 @@ class PlanServiceImplTest {
     }
 
     private void noBalanceKnown() {
-        when(balanceService.getSummary()).thenReturn(new BalanceSummaryDto(Map.of(), List.of(), null));
+        when(balanceService.getSummary()).thenReturn(new BalanceSummaryDto(Map.of(), List.of(), null, false));
     }
 
     /** Bank balance of `balance` € with `setApart` € already in plans. */
     private void balance(String balance, String setApart) {
         when(balanceService.getSummary()).thenReturn(new BalanceSummaryDto(
-                Map.of("EUR", new BigDecimal(balance)), List.of(), Instant.parse("2026-12-10T07:00:00Z")));
+                Map.of("EUR", new BigDecimal(balance)), List.of(), Instant.parse("2026-12-10T07:00:00Z"), false));
         when(repository.totalSaved()).thenReturn(new BigDecimal(setApart));
     }
 

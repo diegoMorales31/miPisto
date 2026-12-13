@@ -141,7 +141,8 @@ class ApiIntegrationTest {
     void syncReportsImportedCount() throws Exception {
         mvc.perform(post("/api/sync").with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.imported").value(greaterThanOrEqualTo(0)));
+                .andExpect(jsonPath("$.imported").value(greaterThanOrEqualTo(0)))
+                .andExpect(jsonPath("$.problems", hasSize(0)));
     }
 
     @Test

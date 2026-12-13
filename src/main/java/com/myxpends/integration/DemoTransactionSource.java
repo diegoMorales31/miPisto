@@ -1,6 +1,7 @@
 package com.myxpends.integration;
 
 import com.myxpends.dto.ImportedTransaction;
+import com.myxpends.dto.SourceResult;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -45,7 +46,7 @@ public class DemoTransactionSource implements TransactionSource {
     }
 
     @Override
-    public List<ImportedTransaction> fetchTransactions(LocalDate from, LocalDate to) {
+    public SourceResult fetchTransactions(LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now();
         LocalDate end = to.isAfter(today) ? today : to;
         List<ImportedTransaction> result = new ArrayList<>();
@@ -61,6 +62,6 @@ public class DemoTransactionSource implements TransactionSource {
                         t.description(), t.merchant()));
             }
         }
-        return result;
+        return SourceResult.ok(result);
     }
 }

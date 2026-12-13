@@ -2,6 +2,8 @@ package com.myxpends.service.impl;
 
 import com.myxpends.service.BalanceService;
 import com.myxpends.dto.ImportedTransaction;
+import com.myxpends.dto.SourceResult;
+import com.myxpends.dto.SyncResultDto;
 import com.myxpends.entity.Category;
 import com.myxpends.entity.Transaction;
 import com.myxpends.integration.TransactionSource;
@@ -33,7 +35,7 @@ class TransactionSyncServiceImplTest {
     private static TransactionSource source(String name, List<ImportedTransaction> transactions) {
         TransactionSource s = mock(TransactionSource.class);
         when(s.name()).thenReturn(name);
-        when(s.fetchTransactions(any(), any())).thenReturn(transactions);
+        when(s.fetchTransactions(any(), any())).thenReturn(SourceResult.ok(transactions));
         return s;
     }
 
@@ -49,9 +51,10 @@ class TransactionSyncServiceImplTest {
         var service = new TransactionSyncServiceImpl(
                 List.of(source("bank", List.of(imported("a"), imported("b")))), repository, categorization, balanceService);
 
-        int count = service.sync(from, to);
+        SyncResultDto result = service.sync(from, to);
 
-        assertThat(count).isEqualTo(1);
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.problems()).isEmpty();
         ArgumentCaptor<Transaction> saved = ArgumentCaptor.forClass(Transaction.class);
         verify(repository).save(saved.capture());
         verify(balanceService).refreshBalances();
@@ -68,7 +71,24 @@ class TransactionSyncServiceImplTest {
         var service = new TransactionSyncServiceImpl(
                 List.of(broken, source("bank", List.of(imported("x")))), repository, categorization, balanceService);
 
-        assertThat(service.sync(from, to)).isEqualTo(1);
+        SyncResultDto result = service.sync(from, to);
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.problems()).containsExactly("Could not read transactions from broken. Try again later.");
         verify(repository, times(1)).save(any());
+    }
+
+    @Test
+    void problemsReportedByASourceReachTheResultInsteadOfUpToDate() {
+        TransactionSource bank = mock(TransactionSource.class);
+        when(bank.name()).thenReturn("enablebanking");
+        when(bank.fetchTransactions(any(), any())).thenReturn(new SourceResult(List.of(),
+                List.of("Banco Santander: bank access has expired. Reconnect your bank to keep syncing.")));
+        var service = new TransactionSyncServiceImpl(List.of(bank), repository, categorization, balanceService);
+
+        SyncResultDto result = service.sync(from, to);
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.problems()).singleElement().asString().startsWith("Banco Santander: bank access has expired");
+        verify(balanceService).refreshBalances();
     }
 }

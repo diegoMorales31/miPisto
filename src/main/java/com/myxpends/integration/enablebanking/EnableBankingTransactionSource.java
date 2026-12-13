@@ -1,6 +1,7 @@
 package com.myxpends.integration.enablebanking;
 
 import com.myxpends.dto.ImportedTransaction;
+import com.myxpends.dto.SourceResult;
 import com.myxpends.entity.BankAccount;
 import com.myxpends.entity.ConnectionStatus;
 import com.myxpends.exception.BankConnectionException;
@@ -14,14 +15,22 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
-/** Fetches transactions of every account with a still-valid bank connection. */
+/**
+ * Fetches transactions of every account with a still-valid bank connection. A failing account is
+ * reported as a problem line instead of hiding the others; when the bank says the session is gone,
+ * the connection is marked expired so the app asks the user to reconnect.
+ */
 @Component
 @ConditionalOnProperty(prefix = "enablebanking", name = "app-id")
 public class EnableBankingTransactionSource implements TransactionSource {
 
     private static final Logger log = LoggerFactory.getLogger(EnableBankingTransactionSource.class);
+
+    private static final String EXPIRED_REASON = new BankConnectionException("", "EXPIRED_SESSION", null).userReason();
 
     private final EnableBankingClient client;
     private final BankAccountRepository accountRepository;
@@ -37,26 +46,31 @@ public class EnableBankingTransactionSource implements TransactionSource {
     }
 
     @Override
-    public List<ImportedTransaction> fetchTransactions(LocalDate from, LocalDate to) {
+    public SourceResult fetchTransactions(LocalDate from, LocalDate to) {
         List<ImportedTransaction> result = new ArrayList<>();
-        List<BankAccount> accounts = accountRepository
-                .findByConnectionStatusAndConnectionValidUntilAfter(ConnectionStatus.ACTIVE, Instant.now());
-        List<BankConnectionException> failures = new ArrayList<>();
-        for (BankAccount account : accounts) {
+        // One line per bank, even when several of its accounts fail for the same reason.
+        Set<String> problems = new LinkedHashSet<>();
+        Instant now = Instant.now();
+        for (BankAccount account : accountRepository.findByConnectionStatusIn(
+                List.of(ConnectionStatus.ACTIVE, ConnectionStatus.EXPIRED))) {
+            // Access already ended (by the bank, or past its end date): no call, but keep saying so on every sync.
+            if (!account.getConnection().isUsable(now)) {
+                problems.add(account.getConnection().getAspspName() + ": " + EXPIRED_REASON);
+                continue;
+            }
             String accountKey = account.getIdentificationHash() != null ? account.getIdentificationHash() : account.getUid();
             try {
                 var transactions = client.getTransactions(account.getUid(), from, to);
                 log.info("Enable Banking account {}: {} transactions received", account.getIbanMasked(), transactions.size());
                 result.addAll(EnableBankingTransactionMapper.map(accountKey, transactions));
             } catch (BankConnectionException e) {
-                // One failing account must not hide the others.
                 log.error("Enable Banking account {}: {}", account.getIbanMasked(), e.getMessage());
-                failures.add(e);
+                if (e.isSessionGone()) {
+                    account.getConnection().markExpired();
+                }
+                problems.add(account.getConnection().getAspspName() + ": " + e.userReason());
             }
         }
-        if (!failures.isEmpty() && failures.size() == accounts.size()) {
-            throw failures.getFirst();
-        }
-        return result;
+        return new SourceResult(result, List.copyOf(problems));
     }
 }

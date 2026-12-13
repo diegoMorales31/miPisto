@@ -32,6 +32,9 @@ import java.util.UUID;
 @ConditionalOnProperty(prefix = "enablebanking", name = "app-id")
 public class BankConnectionServiceImpl implements BankConnectionService {
 
+    /** Connections shown on the Bank page: working ones, and ones the bank ended (so the user can reconnect). */
+    static final List<ConnectionStatus> SHOWN_STATUSES = List.of(ConnectionStatus.ACTIVE, ConnectionStatus.EXPIRED);
+
     /** PSD2 upper limit for account access consent. */
     static final Duration MAX_CONSENT = Duration.ofDays(180);
     /** Ask for slightly less than the bank's maximum so the request is never rejected as too long. */
@@ -116,8 +119,9 @@ public class BankConnectionServiceImpl implements BankConnectionService {
             throw e;
         }
 
-        for (BankConnection old : connectionRepository.findByStatusAndAspspNameAndAspspCountry(
-                ConnectionStatus.ACTIVE, connection.getAspspName(), connection.getAspspCountry())) {
+        // A new login replaces the previous one for the same bank, whether it was still active or had expired.
+        for (BankConnection old : connectionRepository.findByStatusInAndAspspNameAndAspspCountry(
+                SHOWN_STATUSES, connection.getAspspName(), connection.getAspspCountry())) {
             old.replace();
         }
         connection.activate(session.sessionId(), parseValidUntil(session));
@@ -137,7 +141,7 @@ public class BankConnectionServiceImpl implements BankConnectionService {
     @Transactional(readOnly = true)
     public List<BankConnectionDto> findActive() {
         Instant now = clock.instant();
-        return connectionRepository.findByStatusOrderByCreatedAtDesc(ConnectionStatus.ACTIVE).stream()
+        return connectionRepository.findByStatusInOrderByCreatedAtDesc(SHOWN_STATUSES).stream()
                 .map(c -> BankConnectionDto.from(c, now))
                 .toList();
     }

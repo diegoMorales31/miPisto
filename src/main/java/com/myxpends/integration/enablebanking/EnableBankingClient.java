@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Thin wrapper around the Enable Banking REST API (https://enablebanking.com/docs/api/reference/). */
 @Component
@@ -114,12 +116,24 @@ public class EnableBankingClient {
         return response == null || response.balances() == null ? List.of() : response.balances();
     }
 
+    private static final Pattern ERROR_CODE = Pattern.compile("\"error\"\\s*:\\s*\"([A-Z_]+)\"");
+
+    /** The "error" code of an Enable Banking error body, e.g. "EXPIRED_SESSION"; null when absent. */
+    static String errorCode(String body) {
+        if (body == null) {
+            return null;
+        }
+        Matcher m = ERROR_CODE.matcher(body);
+        return m.find() ? m.group(1) : null;
+    }
+
     private static <T> T call(String action, Supplier<T> request) {
         try {
             return request.get();
         } catch (RestClientResponseException e) {
+            String body = e.getResponseBodyAsString();
             throw new BankConnectionException("Enable Banking could not " + action + " (HTTP "
-                    + e.getStatusCode().value() + "): " + e.getResponseBodyAsString(), e);
+                    + e.getStatusCode().value() + "): " + body, errorCode(body), e);
         } catch (RestClientException e) {
             throw new BankConnectionException("Enable Banking could not " + action + ": " + e.getMessage(), e);
         }
