@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/queries'
+import { useSyncOnOpen } from '@/hooks/use-sync-on-open'
 import { signOut } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { MobileTabBar, type TabItem } from './mobile-tab-bar'
@@ -31,6 +32,7 @@ function useMonthQuery() {
 }
 
 export function AppShell() {
+  useSyncOnOpen()
   const me = useMe()
   const monthQuery = useMonthQuery()
   const withMonth = (to: string) => (to === '/' || to === '/transactions' ? to + monthQuery : to)

@@ -126,4 +126,6 @@ export interface PlanFunds {
 export interface SyncResult {
   imported: number
   problems: string[]
+  /** True when opening the app did not ask the bank because a sync ran moments ago. */
+  skipped: boolean
 }

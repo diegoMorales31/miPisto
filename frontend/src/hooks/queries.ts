@@ -77,6 +77,9 @@ export function useUpdateCategory() {
   })
 }
 
+/** Shared by the Sync button and the sync on opening, so the button shows when either is running. */
+export const SYNC_KEY = ['sync']
+
 const newTransactions = (n: number) => `${n} new transaction${n === 1 ? '' : 's'}`
 
 /**
@@ -87,6 +90,7 @@ export function useSync() {
   const client = useQueryClient()
   const navigate = useNavigate()
   return useMutation({
+    mutationKey: SYNC_KEY,
     mutationFn: () => api.post<SyncResult>('/api/sync'),
     onSuccess: ({ imported, problems }) => {
       client.invalidateQueries()
@@ -122,6 +126,36 @@ export function useDisconnectBank() {
       client.invalidateQueries({ queryKey: ['plans'] })
     },
     onError: (e: Error) => toast.error('Could not disconnect the bank', { description: e.message }),
+  })
+}
+
+/**
+ * The quiet sync when the app opens: no message when nothing changed, a short one for new transactions,
+ * and an error only when the bank access has ended (other problems go to the console, so opening the app
+ * never nags). The Sync button still reports everything.
+ */
+export function useAutoSync() {
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  return useMutation({
+    mutationKey: SYNC_KEY,
+    mutationFn: () => api.post<SyncResult>('/api/sync?reason=open'),
+    onSuccess: ({ imported, problems, skipped }) => {
+      if (skipped) return
+      client.invalidateQueries()
+      if (imported > 0) toast.success(newTransactions(imported))
+      const reconnect = problems.filter((p) => p.includes('Reconnect'))
+      if (reconnect.length > 0) {
+        toast.error('Your bank access has ended', {
+          description: reconnect.join(' '),
+          duration: 10_000,
+          action: { label: 'Reconnect', onClick: () => navigate('/bank') },
+        })
+      } else if (problems.length > 0) {
+        console.warn('Sync on opening:', problems.join(' '))
+      }
+    },
+    onError: (e: Error) => console.warn('Sync on opening failed:', e.message),
   })
 }
 
