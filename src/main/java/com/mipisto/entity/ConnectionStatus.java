@@ -10,5 +10,7 @@ public enum ConnectionStatus {
     /** A newer connection to the same bank took over. */
     REPLACED,
     /** The bank ended access before validUntil (expired or revoked session); the user must reconnect. */
-    EXPIRED
+    EXPIRED,
+    /** The user disconnected the bank in MiPisto. Its accounts stay for the transactions already imported. */
+    DISCONNECTED
 }

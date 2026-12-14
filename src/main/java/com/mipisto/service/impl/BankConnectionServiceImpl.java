@@ -10,6 +10,7 @@ import com.mipisto.entity.BankAccount;
 import com.mipisto.entity.BankConnection;
 import com.mipisto.entity.ConnectionStatus;
 import com.mipisto.exception.BankConnectionException;
+import com.mipisto.exception.ResourceNotFoundException;
 import com.mipisto.integration.enablebanking.EnableBankingClient;
 import com.mipisto.repository.BankConnectionRepository;
 import com.mipisto.service.BankConnectionService;
@@ -143,6 +144,19 @@ public class BankConnectionServiceImpl implements BankConnectionService {
                     account.currency()));
         }
         return accounts.size();
+    }
+
+    /** No transaction around the bank call: the status is written by one direct update afterwards. */
+    @Override
+    public void disconnect(Long id) {
+        BankConnection connection = connectionRepository.findById(id)
+                .filter(c -> SHOWN_STATUSES.contains(c.getStatus()))
+                .orElseThrow(() -> new ResourceNotFoundException("Bank connection", id));
+        closeSession(connection.getSessionId());
+        if (connectionRepository.markDisconnected(id) == 0) {
+            throw new ResourceNotFoundException("Bank connection", id);
+        }
+        log.info("Bank {} disconnected by the user", connection.getAspspName());
     }
 
     @Override

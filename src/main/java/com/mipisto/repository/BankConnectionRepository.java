@@ -32,4 +32,12 @@ public interface BankConnectionRepository extends JpaRepository<BankConnection, 
     @Query("update BankConnection c set c.status = com.mipisto.entity.ConnectionStatus.EXPIRED "
             + "where c.id = :id and c.status = com.mipisto.entity.ConnectionStatus.ACTIVE")
     int markExpired(@Param("id") Long id);
+
+    /** The user disconnected the bank; only a connection shown on the Bank page (active or expired) changes. */
+    @Modifying
+    @Transactional
+    @Query("update BankConnection c set c.status = com.mipisto.entity.ConnectionStatus.DISCONNECTED "
+            + "where c.id = :id and c.status in (com.mipisto.entity.ConnectionStatus.ACTIVE, "
+            + "com.mipisto.entity.ConnectionStatus.EXPIRED)")
+    int markDisconnected(@Param("id") Long id);
 }

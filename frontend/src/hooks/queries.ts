@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import type {
   BalanceSummary,
   Bank,
+  BankConnection,
   BankOverview,
   Category,
   MonthSummary,
@@ -101,6 +102,26 @@ export function useSync() {
       toast.success(imported === 0 ? 'You are up to date' : newTransactions(imported))
     },
     onError: (e: Error) => toast.error('Sync failed', { description: e.message }),
+  })
+}
+
+/**
+ * Stops reading a bank. Its balance leaves the totals and the money free for plans, so those refresh too;
+ * transactions already imported stay.
+ */
+export function useDisconnectBank() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (connection: BankConnection) => api.delete(`/api/bank/connections/${connection.id}`),
+    onSuccess: (_, connection) => {
+      toast.success(`${connection.bankName} disconnected`, {
+        description: 'Transactions already imported stay in MiPisto.',
+      })
+      client.invalidateQueries({ queryKey: ['bank'] })
+      client.invalidateQueries({ queryKey: ['balance'] })
+      client.invalidateQueries({ queryKey: ['plans'] })
+    },
+    onError: (e: Error) => toast.error('Could not disconnect the bank', { description: e.message }),
   })
 }
 

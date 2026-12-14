@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, ExternalLinkIcon, LandmarkIcon } from 'lucide-react'
+import { CheckCircle2Icon, ExternalLinkIcon, LandmarkIcon, UnplugIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -6,9 +6,10 @@ import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useBankOverview, useBanks } from '@/hooks/queries'
+import { useBankOverview, useBanks, useDisconnectBank } from '@/hooks/queries'
 import { api } from '@/lib/api'
 import type { BankConnection } from '@/lib/types'
 
@@ -30,7 +31,7 @@ function useCallbackMessage() {
   }, [params, setParams])
 }
 
-function ConnectionCard({ c }: { c: BankConnection }) {
+function ConnectionCard({ c, onDisconnect }: { c: BankConnection; onDisconnect: () => void }) {
   const badge = c.expired ? (
     <Badge variant="destructive">Access expired</Badge>
   ) : c.expiringSoon ? (
@@ -53,13 +54,14 @@ function ConnectionCard({ c }: { c: BankConnection }) {
           <CardDescription>Banks allow access for at most 180 days. Reconnect below to keep syncing.</CardDescription>
         ) : null}
       </CardHeader>
-      {c.accounts.length > 0 && (
-        <CardContent>
-          <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {c.accounts.map((a) => <li key={a} className="tabular">{a}</li>)}
-          </ul>
-        </CardContent>
-      )}
+      <CardContent className="flex flex-wrap items-end justify-between gap-2">
+        <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {c.accounts.map((a) => <li key={a} className="tabular">{a}</li>)}
+        </ul>
+        <Button variant="ghost" size="sm" onClick={onDisconnect}>
+          <UnplugIcon data-icon="inline-start" /> Disconnect
+        </Button>
+      </CardContent>
     </Card>
   )
 }
@@ -71,6 +73,8 @@ export function BankPage() {
   const banks = useBanks(configured)
   const [bank, setBank] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
+  const [disconnecting, setDisconnecting] = useState<BankConnection | null>(null)
+  const disconnect = useDisconnectBank()
 
   const connect = async () => {
     if (!bank) return
@@ -111,7 +115,9 @@ export function BankPage() {
             {overview.data!.connections.length === 0 ? (
               <p className="text-sm text-muted-foreground">No bank connected yet.</p>
             ) : (
-              overview.data!.connections.map((c) => <ConnectionCard key={c.id} c={c} />)
+              overview.data!.connections.map((c) => (
+                <ConnectionCard key={c.id} c={c} onDisconnect={() => setDisconnecting(c)} />
+              ))
             )}
           </section>
 
@@ -145,6 +151,28 @@ export function BankPage() {
           </Card>
         </>
       )}
+
+      <Dialog open={disconnecting !== null} onOpenChange={(o) => !o && setDisconnecting(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Disconnect {disconnecting?.bankName}?</DialogTitle>
+            <DialogDescription>
+              MiPisto stops reading its accounts and its balance leaves your totals. Transactions already imported
+              stay. You can connect again anytime.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisconnecting(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              disabled={disconnect.isPending}
+              onClick={() => disconnecting && disconnect.mutate(disconnecting, { onSuccess: () => setDisconnecting(null) })}
+            >
+              Disconnect
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

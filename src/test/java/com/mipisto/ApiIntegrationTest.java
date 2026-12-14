@@ -224,4 +224,12 @@ class ApiIntegrationTest {
         mvc.perform(post("/api/plans/{id}/money", 424242).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"amount\":5}"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void disconnectNeedsCsrfAndSaysWhenEnableBankingIsNotConfigured() throws Exception {
+        mvc.perform(delete("/api/bank/connections/{id}", 1)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/bank/connections/{id}", 1).with(csrf()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value(containsString("not configured")));
+    }
 }

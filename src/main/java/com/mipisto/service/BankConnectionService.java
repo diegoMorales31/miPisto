@@ -26,6 +26,14 @@ public interface BankConnectionService {
      */
     int completeConnection(String code, String state, String error, String errorDescription);
 
+    /**
+     * Stops reading a bank: closes its session at Enable Banking (best effort; the bank consent is closed
+     * "if possible") and marks it disconnected. Transactions already imported stay.
+     *
+     * @throws com.mipisto.exception.ResourceNotFoundException if no connection with that id is shown on the Bank page
+     */
+    void disconnect(Long id);
+
     /** Active connections and ones the bank ended (to reconnect), newest first. */
     List<BankConnectionDto> findActive();
 }

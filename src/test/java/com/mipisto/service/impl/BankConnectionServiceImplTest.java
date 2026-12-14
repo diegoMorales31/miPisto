@@ -8,6 +8,7 @@ import com.mipisto.dto.enablebanking.SessionResponse;
 import com.mipisto.entity.BankConnection;
 import com.mipisto.entity.ConnectionStatus;
 import com.mipisto.exception.BankConnectionException;
+import com.mipisto.exception.ResourceNotFoundException;
 import com.mipisto.integration.enablebanking.EnableBankingClient;
 import com.mipisto.repository.BankConnectionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -169,5 +170,58 @@ class BankConnectionServiceImplTest {
         assertThatThrownBy(() -> service.completeConnection("code", "s1", null, null))
                 .hasMessageContaining("did not share any account");
         assertThat(c[0].getStatus()).isEqualTo(ConnectionStatus.FAILED);
+    }
+
+    private BankConnection shown(long id, ConnectionStatus status) {
+        BankConnection c = new BankConnection("Trade Republic", "ES", "state-" + id);
+        c.activate("session-" + id, NOW.plusSeconds(86_400), Instant.parse("2026-11-01T00:00:00Z"));
+        if (status == ConnectionStatus.EXPIRED) {
+            c.markExpired();
+        } else if (status == ConnectionStatus.REPLACED) {
+            c.replace();
+        }
+        when(repository.findById(id)).thenReturn(Optional.of(c));
+        when(repository.markDisconnected(id)).thenReturn(1);
+        return c;
+    }
+
+    @Test
+    void disconnectClosesTheSessionAtTheBankAndMarksTheConnection() {
+        shown(3L, ConnectionStatus.ACTIVE);
+
+        service.disconnect(3L);
+
+        verify(client).deleteSession("session-3");
+        verify(repository).markDisconnected(3L);
+    }
+
+    @Test
+    void aConnectionTheBankAlreadyEndedCanBeDisconnectedToo() {
+        shown(4L, ConnectionStatus.EXPIRED);
+
+        service.disconnect(4L);
+
+        verify(repository).markDisconnected(4L);
+    }
+
+    @Test
+    void disconnectStillHappensWhenTheBankCannotBeReached() {
+        shown(3L, ConnectionStatus.ACTIVE);
+        doThrow(new BankConnectionException("HTTP 503")).when(client).deleteSession("session-3");
+
+        service.disconnect(3L);
+
+        verify(repository).markDisconnected(3L);
+    }
+
+    @Test
+    void onlyConnectionsShownOnTheBankPageCanBeDisconnected() {
+        shown(5L, ConnectionStatus.REPLACED);
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.disconnect(5L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.disconnect(99L)).isInstanceOf(ResourceNotFoundException.class);
+        verify(client, never()).deleteSession(any());
+        verify(repository, never()).markDisconnected(any());
     }
 }

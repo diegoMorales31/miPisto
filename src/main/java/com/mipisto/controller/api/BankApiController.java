@@ -8,7 +8,11 @@ import com.mipisto.exception.BankNotConfiguredException;
 import com.mipisto.service.BankConnectionService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,6 +49,13 @@ public class BankApiController {
     @PostMapping("/connect")
     public ConnectBankResponse connect(@Valid @RequestBody ConnectBankRequest request) {
         return new ConnectBankResponse(service().startConnection(request.bankName()));
+    }
+
+    /** Disconnects a bank (all accounts of that login). Imported transactions stay. */
+    @DeleteMapping("/connections/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void disconnect(@PathVariable Long id) {
+        service().disconnect(id);
     }
 
     private BankConnectionService service() {
