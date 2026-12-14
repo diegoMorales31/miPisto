@@ -1,4 +1,4 @@
-package com.mipisto.controller;
+package com.mipisto.controller.api;
 
 import com.mipisto.dto.CategoryDto;
 import com.mipisto.service.CategoryService;
@@ -11,11 +11,11 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/categories")
-public class CategoryController {
+public class CategoryApiController {
 
     private final CategoryService categoryService;
 
-    public CategoryController(CategoryService categoryService) {
+    public CategoryApiController(CategoryService categoryService) {
         this.categoryService = categoryService;
     }
 
