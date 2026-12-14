@@ -11,6 +11,8 @@ import com.mipisto.service.CategorizationService;
 import com.mipisto.service.TransactionSyncService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,16 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
         this.transactionRepository = transactionRepository;
         this.categorizationService = categorizationService;
         this.balanceService = balanceService;
+    }
+
+    /** A missing local config looks like "nothing new" on every sync; say it once, loudly, at startup. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void warnIfNothingToSync() {
+        if (sources.isEmpty()) {
+            log.warn("No transaction source is active: Enable Banking is not configured (enablebanking.app-id) "
+                    + "and the demo profile is off. Sync will import nothing. Is config/application.yml in the "
+                    + "folder the app was started from?");
+        }
     }
 
     @Override

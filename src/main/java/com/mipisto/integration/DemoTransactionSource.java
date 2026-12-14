@@ -12,11 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Fake but realistic monthly transactions, active only with the "dev" profile.
+ * Fake but realistic monthly transactions, active only with the "demo" profile (opt-in).
  * IDs are deterministic, so syncing twice imports nothing new.
  */
 @Component
-@Profile("dev")
+@Profile("demo")
 public class DemoTransactionSource implements TransactionSource {
 
     private record Template(int day, String description, String merchant, String amount) {

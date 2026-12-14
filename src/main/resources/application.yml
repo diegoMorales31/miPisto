@@ -1,9 +1,8 @@
 spring:
   application:
     name: mipisto
-  profiles:
-    # "dev" enables the demo transaction source. Run with another profile to disable it.
-    default: dev
+  # No default profile: demo data only with --spring.profiles.active=demo, so a missing local config
+  # can never put fake transactions into the real database.
   # PostgreSQL is started from compose.yaml automatically (Spring Boot Docker Compose support),
   # which also provides the connection details. Data lives in the "myxpends-data" volume.
   docker:
@@ -15,7 +14,7 @@ spring:
       ddl-auto: validate   # schema is owned by Flyway (src/main/resources/db/migration)
 
 server:
-  # Only this computer can open the app; it holds real bank data and has no login.
+  # Only this computer can open the app; it holds real bank data.
   address: 127.0.0.1
   servlet:
     session:

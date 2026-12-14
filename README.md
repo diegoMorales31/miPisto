@@ -21,8 +21,9 @@ Node into `target/node` to build the React frontend (`frontend/`); nothing is in
 
 The React app is built into the jar, so the whole app (pages and API) is served from one address.
 
-Without local config: open http://localhost:8080 and press **Sync** — the default `dev` profile imports
-demo transactions (`DemoTransactionSource`).
+Demo data: start with `./mvnw spring-boot:run -Dspring-boot.run.arguments=--spring.profiles.active=demo`,
+open http://localhost:8080 and press **Sync** to import fake transactions (`DemoTransactionSource`).
+Demo data is never on by default, so it cannot end up in your real database.
 
 With the bank connection set up (below): open **https://localhost:8443** (accept the browser's warning
 about the self-signed certificate once).
@@ -61,7 +62,7 @@ never sees your bank password. One-time setup:
      -ext "SAN=dns:localhost,ip:127.0.0.1" -storepass <password> -keypass <password>
    ```
 3. `cp config/application.example.yml config/application.yml` and fill it in. That file is git-ignored
-   and loaded automatically; it activates the `bank` profile (no demo data).
+   and loaded automatically (from the folder you start the app in).
 4. Run the app, open https://localhost:8443/bank, pick your bank, **Connect**, log in at the bank.
    The last 90 days are imported right away; afterwards a daily sync runs at 07:00
    (`mipisto.sync.cron`) and the **Sync** button fetches on demand.

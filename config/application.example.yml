@@ -1,8 +1,4 @@
 # Copy to config/application.yml (git-ignored) and fill in.
-spring:
-  profiles:
-    active: bank          # no demo data; Enable Banking on
-
 server:
   port: 8443
   ssl:
