@@ -10,7 +10,9 @@ import com.mipisto.repository.BankConnectionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,13 +30,15 @@ class EnableBankingTransactionSourceTest {
     private final BankAccountRepository accounts = mock(BankAccountRepository.class);
     private final BankConnectionRepository connections = mock(BankConnectionRepository.class);
     private long nextId = 1;
+    private static final Instant NOW = Instant.parse("2026-12-14T06:00:00Z");
+    private final Clock clock = Clock.fixed(NOW, ZoneId.of("Europe/Madrid"));
     private final LocalDate from = LocalDate.of(2026, 9, 14);
     private final LocalDate to = LocalDate.of(2026, 12, 13);
 
     private BankAccount account(String bank, String uid) {
         BankConnection c = new BankConnection(bank, "ES", "state-" + uid);
         ReflectionTestUtils.setField(c, "id", nextId++);
-        c.activate("session-" + uid, Instant.parse("2027-06-08T10:17:13Z"));
+        c.activate("session-" + uid, Instant.parse("2027-06-08T10:17:13Z"), Instant.parse("2026-12-01T00:00:00Z"));
         BankAccount a = new BankAccount(uid, "hash-" + uid, "ES51 **** 4593", "Cuenta", "EUR");
         c.addAccount(a);
         return a;
@@ -50,7 +54,7 @@ class EnableBankingTransactionSourceTest {
                 .thenThrow(new BankConnectionException("HTTP 401: ...", "EXPIRED_SESSION", null));
         when(client.getTransactions("o-1", from, to)).thenReturn(List.of());
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
 
         assertThat(santander.getConnection().getStatus()).isEqualTo(ConnectionStatus.EXPIRED);
         assertThat(other.getConnection().getStatus()).isEqualTo(ConnectionStatus.ACTIVE);
@@ -69,7 +73,7 @@ class EnableBankingTransactionSourceTest {
         when(client.getTransactions("s-1", from, to))
                 .thenThrow(new BankConnectionException("HTTP 429", "ASPSP_RATE_LIMIT_EXCEEDED", null));
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
 
         assertThat(santander.getConnection().getStatus()).isEqualTo(ConnectionStatus.ACTIVE);
         verify(connections, never()).markExpired(anyLong());
@@ -81,14 +85,31 @@ class EnableBankingTransactionSourceTest {
         BankAccount endedByBank = account("Banco Santander", "s-1");
         endedByBank.getConnection().markExpired();
         BankAccount pastEndDate = account("Old Bank", "x-1");
-        pastEndDate.getConnection().activate("session-x", Instant.parse("2026-01-01T00:00:00Z"));
+        pastEndDate.getConnection().activate("session-x", Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2025-07-01T00:00:00Z"));
         when(accounts.findByConnectionStatusIn(any())).thenReturn(List.of(endedByBank, pastEndDate));
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
 
         assertThat(result.problems()).containsExactly(
                 "Banco Santander: bank access has expired. Reconnect your bank to keep syncing.",
                 "Old Bank: bank access has expired. Reconnect your bank to keep syncing.");
         org.mockito.Mockito.verifyNoInteractions(client);
+    }
+
+    @Test
+    void accessEndsExactlyAtItsEndTimeOnTheAppClock() {
+        BankAccount endedASecondAgo = account("Banco Santander", "s-1");
+        endedASecondAgo.getConnection().activate("s", NOW.minusSeconds(1), Instant.parse("2026-06-01T00:00:00Z"));
+        BankAccount endsInASecond = account("Other Bank", "o-1");
+        endsInASecond.getConnection().activate("o", NOW.plusSeconds(1), Instant.parse("2026-06-01T00:00:00Z"));
+        when(accounts.findByConnectionStatusIn(any())).thenReturn(List.of(endedASecondAgo, endsInASecond));
+        when(client.getTransactions("o-1", from, to)).thenReturn(List.of());
+
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
+
+        assertThat(result.problems()).containsExactly(
+                "Banco Santander: bank access has expired. Reconnect your bank to keep syncing.");
+        verify(client, never()).getTransactions(org.mockito.ArgumentMatchers.eq("s-1"), any(), any());
+        verify(client).getTransactions("o-1", from, to);
     }
 }

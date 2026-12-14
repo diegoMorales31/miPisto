@@ -20,7 +20,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,9 +46,11 @@ class BalanceServiceImplTest {
     @Mock
     private BankConnectionRepository connectionRepository;
 
+    private static final Instant NOW = Instant.parse("2026-12-14T06:00:00Z");
+
     private BalanceServiceImpl service() {
         return new BalanceServiceImpl(clientProvider, accountRepository, connectionRepository,
-                TransactionOperations.withoutTransaction());
+                TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneId.of("Europe/Madrid")));
     }
 
     private static <T> T withId(T entity, long id) {
@@ -83,7 +87,7 @@ class BalanceServiceImplTest {
         when(client.getBalances("uid-2")).thenThrow(new BankConnectionException("HTTP 429", null));
 
         assertThat(service().refreshBalances()).isEqualTo(1);
-        verify(accountRepository).updateBalance(eq(1L), eq(new BigDecimal("1200.00")), eq("EUR"), any());
+        verify(accountRepository).updateBalance(1L, new BigDecimal("1200.00"), "EUR", NOW);
         verify(accountRepository, never()).updateBalance(eq(2L), any(), any(), any());
         verify(connectionRepository, never()).markExpired(anyLong());
     }
@@ -104,7 +108,7 @@ class BalanceServiceImplTest {
         b.updateBalance(new BigDecimal("20.25"), "EUR", Instant.parse("2026-12-09T07:00:00Z"));
         c.updateBalance(new BigDecimal("10.00"), "GBP", Instant.parse("2026-12-10T07:00:00Z"));
         BankConnection active = new BankConnection("Bank", "ES", "s1");
-        active.activate("sid", Instant.parse("2027-06-01T00:00:00Z"));
+        active.activate("sid", Instant.parse("2027-06-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"));
         active.addAccount(a);
         active.addAccount(b);
         active.addAccount(c);
@@ -122,7 +126,7 @@ class BalanceServiceImplTest {
     @Test
     void summaryOnlyCountsCurrentConnectionsAndFlagsExpiredAccess() {
         BankConnection expired = new BankConnection("Banco Santander", "ES", "s1");
-        expired.activate("sid", Instant.parse("2027-06-01T00:00:00Z"));
+        expired.activate("sid", Instant.parse("2027-06-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"));
         BankAccount a = new BankAccount("u1", null, "ES ****1", "Cuenta", "EUR");
         expired.addAccount(a);
         a.updateBalance(new BigDecimal("500"), "EUR", Instant.parse("2026-12-10T07:00:00Z"));
@@ -140,7 +144,7 @@ class BalanceServiceImplTest {
     @Test
     void anExpiredSessionMarksTheConnectionExpired() {
         BankConnection connection = withId(new BankConnection("Banco Santander", "ES", "s1"), 7);
-        connection.activate("sid", Instant.parse("2027-06-01T00:00:00Z"));
+        connection.activate("sid", Instant.parse("2027-06-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"));
         BankAccount account = withId(new BankAccount("uid-1", "h1", "ES12 **** 0001", "Cuenta", "EUR"), 1);
         connection.addAccount(account);
         when(clientProvider.getIfAvailable()).thenReturn(client);

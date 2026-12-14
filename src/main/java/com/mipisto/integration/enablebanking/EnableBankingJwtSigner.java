@@ -40,8 +40,8 @@ public class EnableBankingJwtSigner {
     private Instant cachedExpiry = Instant.MIN;
 
     @Autowired
-    public EnableBankingJwtSigner(EnableBankingProperties properties) {
-        this(properties.appId(), readPrivateKey(properties.keyPath()), Clock.systemUTC());
+    public EnableBankingJwtSigner(EnableBankingProperties properties, Clock clock) {
+        this(properties.appId(), readPrivateKey(properties.keyPath()), clock);
     }
 
     EnableBankingJwtSigner(String appId, PrivateKey privateKey, Clock clock) {

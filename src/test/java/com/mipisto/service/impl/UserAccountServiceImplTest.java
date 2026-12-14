@@ -14,6 +14,9 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +39,8 @@ class UserAccountServiceImplTest {
     private PersistentTokenRepository tokens;
 
     private UserAccountServiceImpl service() {
-        return new UserAccountServiceImpl(userRepository, encoder, tokens);
+        return new UserAccountServiceImpl(userRepository, encoder, tokens,
+                Clock.fixed(Instant.parse("2026-12-14T06:00:00Z"), ZoneId.of("Europe/Madrid")));
     }
 
     @Test
@@ -80,7 +84,7 @@ class UserAccountServiceImplTest {
 
     @Test
     void changesPasswordOnlyWithCorrectCurrentPasswordAndDropsRememberMeTokens() {
-        AppUser user = new AppUser("diego", encoder.encode(GOOD));
+        AppUser user = new AppUser("diego", encoder.encode(GOOD), Instant.parse("2026-12-01T00:00:00Z"));
         when(userRepository.findByUsername("diego")).thenReturn(Optional.of(user));
         UserAccountServiceImpl service = service();
 

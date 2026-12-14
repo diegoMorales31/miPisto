@@ -71,11 +71,11 @@ public class BankConnection {
         }
     }
 
-    public void activate(String sessionId, Instant validUntil) {
+    public void activate(String sessionId, Instant validUntil, Instant authorizedAt) {
         this.sessionId = sessionId;
         this.validUntil = validUntil;
         this.status = ConnectionStatus.ACTIVE;
-        this.authorizedAt = Instant.now();
+        this.authorizedAt = authorizedAt;
     }
 
     public void fail() {

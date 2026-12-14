@@ -31,10 +31,10 @@ public class AppUser {
     protected AppUser() {
     }
 
-    public AppUser(String username, String passwordHash) {
+    public AppUser(String username, String passwordHash, Instant createdAt) {
         this.username = username;
         this.passwordHash = passwordHash;
-        this.createdAt = Instant.now();
+        this.createdAt = createdAt;
     }
 
     public void changePasswordHash(String passwordHash) {

@@ -12,13 +12,10 @@ import com.mipisto.service.SyncReason;
 import com.mipisto.service.TransactionSyncService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionOperations;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -45,22 +42,12 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
     private final Clock clock;
     private final ReentrantLock running = new ReentrantLock(true);
 
-    @Autowired
     public TransactionSyncServiceImpl(List<TransactionSource> sources,
                                       TransactionRepository transactionRepository,
                                       CategorizationService categorizationService,
                                       BalanceService balanceService,
-                                      PlatformTransactionManager txManager) {
-        this(sources, transactionRepository, categorizationService, balanceService,
-                new TransactionTemplate(txManager), Clock.systemDefaultZone());
-    }
-
-    TransactionSyncServiceImpl(List<TransactionSource> sources,
-                               TransactionRepository transactionRepository,
-                               CategorizationService categorizationService,
-                               BalanceService balanceService,
-                               TransactionOperations transactions,
-                               Clock clock) {
+                                      TransactionOperations transactions,
+                                      Clock clock) {
         this.sources = sources;
         this.transactionRepository = transactionRepository;
         this.categorizationService = categorizationService;

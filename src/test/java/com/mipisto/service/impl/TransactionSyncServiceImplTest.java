@@ -133,4 +133,17 @@ class TransactionSyncServiceImplTest {
         verify(bank, times(2)).fetchTransactions(eq(today.minusDays(90)), eq(today));
         verify(bank).fetchTransactions(eq(today.minusDays(10)), eq(today));
     }
+
+    @Test
+    void justAfterMidnightInMadridTheWindowEndsOnTheMadridDateNotTheUtcOne() {
+        // 00:30 on 1 Jan 2027 in Madrid is still 31 Dec 2026 in UTC.
+        Clock newYear = Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneId.of("Europe/Madrid"));
+        TransactionSource bank = source("bank", List.of());
+        var service = new TransactionSyncServiceImpl(List.of(bank), repository, categorization, balanceService,
+                TransactionOperations.withoutTransaction(), newYear);
+
+        service.sync(SyncReason.DAILY);
+
+        verify(bank).fetchTransactions(LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 1));
+    }
 }

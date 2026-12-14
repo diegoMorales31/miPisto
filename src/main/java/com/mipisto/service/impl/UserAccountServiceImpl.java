@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
@@ -30,12 +31,14 @@ public class UserAccountServiceImpl implements UserAccountService, UserDetailsSe
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PersistentTokenRepository rememberMeTokens;
+    private final Clock clock;
 
     /** Accounts are never deleted from the app, so once true this stays true (saves a query per request). */
     private final AtomicBoolean userExists = new AtomicBoolean();
 
     public UserAccountServiceImpl(AppUserRepository userRepository, PasswordEncoder passwordEncoder,
-                                  PersistentTokenRepository rememberMeTokens) {
+                                  PersistentTokenRepository rememberMeTokens, Clock clock) {
+        this.clock = clock;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.rememberMeTokens = rememberMeTokens;
@@ -60,7 +63,7 @@ public class UserAccountServiceImpl implements UserAccountService, UserDetailsSe
             throw new AccountException("Username: 3 to 50 characters, letters, digits, dot, dash or underscore.");
         }
         checkNewPassword(request.password(), request.confirmPassword());
-        userRepository.save(new AppUser(username, passwordEncoder.encode(request.password())));
+        userRepository.save(new AppUser(username, passwordEncoder.encode(request.password()), clock.instant()));
         userExists.set(true);
     }
 

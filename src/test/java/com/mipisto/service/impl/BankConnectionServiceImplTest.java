@@ -102,7 +102,7 @@ class BankConnectionServiceImplTest {
     void successfulCallbackActivatesStoresMaskedAccountsAndReplacesOldConnection() {
         BankConnection pending = new BankConnection("Mock ASPSP", "ES", "s1");
         BankConnection old = new BankConnection("Mock ASPSP", "ES", "s0");
-        old.activate("old-session", NOW.plusSeconds(3600));
+        old.activate("old-session", NOW.plusSeconds(3600), Instant.parse("2026-12-01T00:00:00Z"));
         when(repository.findByState("s1")).thenReturn(Optional.of(pending));
         when(repository.findByStatusInAndAspspNameAndAspspCountry(BankConnectionServiceImpl.SHOWN_STATUSES, "Mock ASPSP", "ES"))
                 .thenReturn(List.of(old));

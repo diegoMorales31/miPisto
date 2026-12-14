@@ -13,14 +13,12 @@ import com.mipisto.service.BalanceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,19 +43,16 @@ public class BalanceServiceImpl implements BalanceService {
     private final BankAccountRepository accountRepository;
     private final BankConnectionRepository connectionRepository;
     private final TransactionOperations transactions;
+    private final Clock clock;
 
-    @Autowired
     public BalanceServiceImpl(ObjectProvider<EnableBankingClient> client, BankAccountRepository accountRepository,
-                              BankConnectionRepository connectionRepository, PlatformTransactionManager txManager) {
-        this(client, accountRepository, connectionRepository, new TransactionTemplate(txManager));
-    }
-
-    BalanceServiceImpl(ObjectProvider<EnableBankingClient> client, BankAccountRepository accountRepository,
-                       BankConnectionRepository connectionRepository, TransactionOperations transactions) {
+                              BankConnectionRepository connectionRepository, TransactionOperations transactions,
+                              Clock clock) {
         this.client = client;
         this.accountRepository = accountRepository;
         this.connectionRepository = connectionRepository;
         this.transactions = transactions;
+        this.clock = clock;
     }
 
     private record FetchedBalance(Long accountId, BigDecimal amount, String currency) {
@@ -73,7 +68,7 @@ public class BalanceServiceImpl implements BalanceService {
         if (api == null) {
             return 0;
         }
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         List<FetchedBalance> fetched = new ArrayList<>();
         Set<Long> expiredConnections = new LinkedHashSet<>();
         for (BankAccount account : accountRepository

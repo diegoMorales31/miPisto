@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.time.YearMonth;
 
 @RestController
@@ -27,18 +28,20 @@ public class TransactionApiController {
 
     private final TransactionService transactionService;
     private final TransactionSyncService transactionSyncService;
+    private final Clock clock;
 
     public TransactionApiController(TransactionService transactionService,
-                                    TransactionSyncService transactionSyncService) {
+                                    TransactionSyncService transactionSyncService, Clock clock) {
         this.transactionService = transactionService;
         this.transactionSyncService = transactionSyncService;
+        this.clock = clock;
     }
 
     /** Transactions of a month ("2026-12"); the current month when omitted. */
     @GetMapping("/transactions")
     public MonthTransactionsDto transactions(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return transactionService.findByMonth(month != null ? month : YearMonth.now());
+        return transactionService.findByMonth(month != null ? month : YearMonth.now(clock));
     }
 
     @PutMapping("/transactions/{id}/category")
@@ -50,7 +53,7 @@ public class TransactionApiController {
     @GetMapping("/summary")
     public MonthSummaryDto summary(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return transactionService.summarize(month != null ? month : YearMonth.now());
+        return transactionService.summarize(month != null ? month : YearMonth.now(clock));
     }
 
     @PostMapping("/sync")

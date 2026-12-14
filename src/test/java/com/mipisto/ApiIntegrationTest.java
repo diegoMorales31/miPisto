@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.containsString;
@@ -57,7 +58,7 @@ class ApiIntegrationTest {
 
     @BeforeEach
     void seed() {
-        userRepository.save(new AppUser("owner", passwordEncoder.encode(PASSWORD)));
+        userRepository.save(new AppUser("owner", passwordEncoder.encode(PASSWORD), Instant.now()));
         add("1", "2026-11-01", "1000.00", "NOMINA ACME", "Income");
         add("2", "2026-11-02", "-100.00", "TRASPASO AHORRO", "Transfers");
         groceryTxId = add("3", "2026-11-03", "-50.00", "ZZ SHOP ONE", "Groceries");

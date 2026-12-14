@@ -120,7 +120,7 @@ class SyncIntegrationTest {
     @Test
     void expiryAndBalancesAreStoredWithoutAnOpenTransaction() {
         BankConnection connection = new BankConnection("Banco Test", "ES", "state-expiry-test");
-        connection.activate("session-expiry-test", Instant.parse("2027-06-01T00:00:00Z"));
+        connection.activate("session-expiry-test", Instant.parse("2027-06-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"));
         connection.addAccount(new BankAccount("uid-expiry-test", null, "ES00 **** 0000", "Cuenta", "EUR"));
         Long connectionId = connectionRepository.save(connection).getId();
         Long accountId = tx.execute(s -> connectionRepository.findById(connectionId).orElseThrow()

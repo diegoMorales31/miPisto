@@ -10,7 +10,6 @@ import com.mipisto.exception.ResourceNotFoundException;
 import com.mipisto.repository.SavingPlanRepository;
 import com.mipisto.service.BalanceService;
 import com.mipisto.service.PlanService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,12 +38,7 @@ public class PlanServiceImpl implements PlanService {
     private final BalanceService balanceService;
     private final Clock clock;
 
-    @Autowired
-    public PlanServiceImpl(SavingPlanRepository repository, BalanceService balanceService) {
-        this(repository, balanceService, Clock.systemDefaultZone());
-    }
-
-    PlanServiceImpl(SavingPlanRepository repository, BalanceService balanceService, Clock clock) {
+    public PlanServiceImpl(SavingPlanRepository repository, BalanceService balanceService, Clock clock) {
         this.repository = repository;
         this.balanceService = balanceService;
         this.clock = clock;

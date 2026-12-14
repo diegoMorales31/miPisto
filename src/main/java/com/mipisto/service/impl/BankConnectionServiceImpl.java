@@ -13,7 +13,6 @@ import com.mipisto.exception.BankConnectionException;
 import com.mipisto.integration.enablebanking.EnableBankingClient;
 import com.mipisto.repository.BankConnectionRepository;
 import com.mipisto.service.BankConnectionService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,14 +46,8 @@ public class BankConnectionServiceImpl implements BankConnectionService {
     private final BankConnectionRepository connectionRepository;
     private final Clock clock;
 
-    @Autowired
     public BankConnectionServiceImpl(EnableBankingClient client, EnableBankingProperties properties,
-                                     BankConnectionRepository connectionRepository) {
-        this(client, properties, connectionRepository, Clock.systemUTC());
-    }
-
-    BankConnectionServiceImpl(EnableBankingClient client, EnableBankingProperties properties,
-                              BankConnectionRepository connectionRepository, Clock clock) {
+                                     BankConnectionRepository connectionRepository, Clock clock) {
         this.client = client;
         this.properties = properties;
         this.connectionRepository = connectionRepository;
@@ -124,7 +117,7 @@ public class BankConnectionServiceImpl implements BankConnectionService {
                 SHOWN_STATUSES, connection.getAspspName(), connection.getAspspCountry())) {
             old.replace();
         }
-        connection.activate(session.sessionId(), parseValidUntil(session));
+        connection.activate(session.sessionId(), parseValidUntil(session), clock.instant());
         List<SessionResponse.Account> accounts = session.accounts() == null ? List.of() : session.accounts();
         for (SessionResponse.Account account : accounts) {
             connection.addAccount(new BankAccount(

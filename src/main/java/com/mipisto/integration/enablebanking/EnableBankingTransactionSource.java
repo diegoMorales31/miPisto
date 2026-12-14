@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -36,9 +37,11 @@ public class EnableBankingTransactionSource implements TransactionSource {
     private final EnableBankingClient client;
     private final BankAccountRepository accountRepository;
     private final BankConnectionRepository connectionRepository;
+    private final Clock clock;
 
     public EnableBankingTransactionSource(EnableBankingClient client, BankAccountRepository accountRepository,
-                                          BankConnectionRepository connectionRepository) {
+                                          BankConnectionRepository connectionRepository, Clock clock) {
+        this.clock = clock;
         this.client = client;
         this.accountRepository = accountRepository;
         this.connectionRepository = connectionRepository;
@@ -54,7 +57,7 @@ public class EnableBankingTransactionSource implements TransactionSource {
         List<ImportedTransaction> result = new ArrayList<>();
         // One line per bank, even when several of its accounts fail for the same reason.
         Set<String> problems = new LinkedHashSet<>();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         for (BankAccount account : accountRepository.findByConnectionStatusIn(
                 List.of(ConnectionStatus.ACTIVE, ConnectionStatus.EXPIRED))) {
             // Access already ended (by the bank, or past its end date): no call, but keep saying so on every sync.

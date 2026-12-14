@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -40,6 +41,12 @@ public class DemoTransactionSource implements TransactionSource {
             new Template(25, "REPSOL ESTACION 123", "REPSOL", "-55.00"),
             new Template(27, "COMPRA TARJ. 5402XXXX1234 MERCADONA VALENCIA", "MERCADONA", "-72.10"));
 
+    private final Clock clock;
+
+    public DemoTransactionSource(Clock clock) {
+        this.clock = clock;
+    }
+
     @Override
     public String name() {
         return "demo";
@@ -47,7 +54,7 @@ public class DemoTransactionSource implements TransactionSource {
 
     @Override
     public SourceResult fetchTransactions(LocalDate from, LocalDate to) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         LocalDate end = to.isAfter(today) ? today : to;
         List<ImportedTransaction> result = new ArrayList<>();
         for (YearMonth ym = YearMonth.from(from); !ym.isAfter(YearMonth.from(end)); ym = ym.plusMonths(1)) {
