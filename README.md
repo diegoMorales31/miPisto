@@ -64,8 +64,13 @@ never sees your bank password. One-time setup:
 3. `cp config/application.example.yml config/application.yml` and fill it in. That file is git-ignored
    and loaded automatically (from the folder you start the app in).
 4. Run the app, open https://localhost:8443/bank, pick your bank, **Connect**, log in at the bank.
-   The last 90 days are imported right away; afterwards a daily sync runs at 07:00
-   (`mipisto.sync.cron`) and the **Sync** button fetches on demand.
+   The last 90 days are imported right away. Afterwards the app syncs when you open it (or come back
+   to it after 15 minutes), the **Sync** button fetches on demand, and a background sync runs at 07:00
+   and 19:00 (`mipisto.sync.cron`).
+
+   Banks allow only about 4 background reads per day (PSD2). Syncs you start send your browser
+   details (Enable Banking's PSU headers), so the bank treats you as present and does not count them;
+   the scheduled ones do not, which is why there are only two.
 
 Access lasts up to 180 days; the bank page shows the days left and lets you reconnect.
 For your real bank, activate the application in **Production** (restricted mode, linking your own
@@ -115,7 +120,7 @@ cd frontend && npm test      # frontend only
 | `controller.api` | JSON API used by the frontend: transactions, summary, sync, balance, bank, account |
 | `dto` | Objects exchanged with controllers and transaction sources |
 | `integration` | `TransactionSource` interface, demo source, `enablebanking/` client, JWT signer, mapper |
-| `config` | `EnableBankingProperties`, daily sync schedule, security (`SecurityConfig`, `SetupRedirectFilter`) |
+| `config` | `EnableBankingProperties`, sync schedule (07:00 and 19:00), security (`SecurityConfig`, `SetupRedirectFilter`) |
 | `exception` | Error types and the global handler |
 
 Database schema: Flyway migrations in `src/main/resources/db/migration`.
