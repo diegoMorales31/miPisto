@@ -19,6 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,11 +51,11 @@ class EnableBankingTransactionSourceTest {
         BankAccount other = account("Other Bank", "o-1");
         when(accounts.findByConnectionStatusIn(any()))
                 .thenReturn(List.of(santander, other));
-        when(client.getTransactions("s-1", from, to))
+        when(client.getTransactions(eq("s-1"), eq(from), eq(to), any(), any(), any()))
                 .thenThrow(new BankConnectionException("HTTP 401: ...", "EXPIRED_SESSION", null));
-        when(client.getTransactions("o-1", from, to)).thenReturn(List.of());
+        when(client.getTransactions(eq("o-1"), eq(from), eq(to), any(), any(), any())).thenReturn(List.of());
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to, null);
 
         assertThat(santander.getConnection().getStatus()).isEqualTo(ConnectionStatus.EXPIRED);
         assertThat(other.getConnection().getStatus()).isEqualTo(ConnectionStatus.ACTIVE);
@@ -70,10 +71,10 @@ class EnableBankingTransactionSourceTest {
         BankAccount santander = account("Banco Santander", "s-1");
         when(accounts.findByConnectionStatusIn(any()))
                 .thenReturn(List.of(santander));
-        when(client.getTransactions("s-1", from, to))
+        when(client.getTransactions(eq("s-1"), eq(from), eq(to), any(), any(), any()))
                 .thenThrow(new BankConnectionException("HTTP 429", "ASPSP_RATE_LIMIT_EXCEEDED", null));
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to, null);
 
         assertThat(santander.getConnection().getStatus()).isEqualTo(ConnectionStatus.ACTIVE);
         verify(connections, never()).markExpired(anyLong());
@@ -88,7 +89,7 @@ class EnableBankingTransactionSourceTest {
         pastEndDate.getConnection().activate("session-x", Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2025-07-01T00:00:00Z"));
         when(accounts.findByConnectionStatusIn(any())).thenReturn(List.of(endedByBank, pastEndDate));
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to, null);
 
         assertThat(result.problems()).containsExactly(
                 "Banco Santander: bank access has expired. Reconnect your bank to keep syncing.",
@@ -103,13 +104,13 @@ class EnableBankingTransactionSourceTest {
         BankAccount endsInASecond = account("Other Bank", "o-1");
         endsInASecond.getConnection().activate("o", NOW.plusSeconds(1), Instant.parse("2026-06-01T00:00:00Z"));
         when(accounts.findByConnectionStatusIn(any())).thenReturn(List.of(endedASecondAgo, endsInASecond));
-        when(client.getTransactions("o-1", from, to)).thenReturn(List.of());
+        when(client.getTransactions(eq("o-1"), eq(from), eq(to), any(), any(), any())).thenReturn(List.of());
 
-        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to);
+        SourceResult result = new EnableBankingTransactionSource(client, accounts, connections, clock).fetchTransactions(from, to, null);
 
         assertThat(result.problems()).containsExactly(
                 "Banco Santander: bank access has expired. Reconnect your bank to keep syncing.");
-        verify(client, never()).getTransactions(org.mockito.ArgumentMatchers.eq("s-1"), any(), any());
-        verify(client).getTransactions("o-1", from, to);
+        verify(client, never()).getTransactions(eq("s-1"), any(), any(), any(), any(), any());
+        verify(client).getTransactions(eq("o-1"), eq(from), eq(to), eq("Other Bank"), eq("ES"), any());
     }
 }

@@ -6,6 +6,7 @@ import com.mipisto.dto.SourceResult;
 import com.mipisto.dto.SyncResultDto;
 import com.mipisto.entity.Category;
 import com.mipisto.entity.Transaction;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.integration.TransactionSource;
 import com.mipisto.repository.TransactionRepository;
 import com.mipisto.service.CategorizationService;
@@ -16,6 +17,7 @@ import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -50,7 +52,7 @@ class TransactionSyncServiceImplTest {
     private static TransactionSource source(String name, List<ImportedTransaction> transactions) {
         TransactionSource s = mock(TransactionSource.class);
         when(s.name()).thenReturn(name);
-        when(s.fetchTransactions(any(), any())).thenReturn(SourceResult.ok(transactions));
+        when(s.fetchTransactions(any(), any(), any())).thenReturn(SourceResult.ok(transactions));
         return s;
     }
 
@@ -71,7 +73,7 @@ class TransactionSyncServiceImplTest {
         assertThat(result.problems()).isEmpty();
         ArgumentCaptor<Transaction> saved = ArgumentCaptor.forClass(Transaction.class);
         verify(repository).save(saved.capture());
-        verify(balanceService).refreshBalances();
+        verify(balanceService).refreshBalances(null);
         assertThat(saved.getValue().getExternalId()).isEqualTo("b");
         assertThat(saved.getValue().getCategory()).isSameAs(groceries);
     }
@@ -80,7 +82,7 @@ class TransactionSyncServiceImplTest {
     void failingSourceDoesNotBlockOthers() {
         TransactionSource broken = mock(TransactionSource.class);
         when(broken.name()).thenReturn("broken");
-        when(broken.fetchTransactions(any(), any())).thenThrow(new IllegalStateException("bank down"));
+        when(broken.fetchTransactions(any(), any(), any())).thenThrow(new IllegalStateException("bank down"));
         when(categorization.categorize(any(), any(), any())).thenReturn(groceries);
         var service = service(List.of(broken, source("bank", List.of(imported("x")))));
 
@@ -94,7 +96,7 @@ class TransactionSyncServiceImplTest {
     void problemsReportedByASourceReachTheResultInsteadOfUpToDate() {
         TransactionSource bank = mock(TransactionSource.class);
         when(bank.name()).thenReturn("enablebanking");
-        when(bank.fetchTransactions(any(), any())).thenReturn(new SourceResult(List.of(),
+        when(bank.fetchTransactions(any(), any(), any())).thenReturn(new SourceResult(List.of(),
                 List.of("Banco Santander: bank access has expired. Reconnect your bank to keep syncing.")));
         var service = service(List.of(bank));
 
@@ -102,7 +104,7 @@ class TransactionSyncServiceImplTest {
 
         assertThat(result.imported()).isZero();
         assertThat(result.problems()).singleElement().asString().startsWith("Banco Santander: bank access has expired");
-        verify(balanceService).refreshBalances();
+        verify(balanceService).refreshBalances(null);
     }
 
     @Test
@@ -117,7 +119,7 @@ class TransactionSyncServiceImplTest {
 
         assertThat(result.imported()).isEqualTo(1);
         assertThat(result.problems()).containsExactly("Could not save transactions from broken-db. Try again later.");
-        verify(balanceService).refreshBalances();
+        verify(balanceService).refreshBalances(null);
     }
 
     @Test
@@ -130,8 +132,8 @@ class TransactionSyncServiceImplTest {
         service.sync(SyncReason.DAILY);
         service.sync(SyncReason.AFTER_CONNECT);
 
-        verify(bank, times(2)).fetchTransactions(eq(today.minusDays(90)), eq(today));
-        verify(bank).fetchTransactions(eq(today.minusDays(10)), eq(today));
+        verify(bank, times(2)).fetchTransactions(eq(today.minusDays(90)), eq(today), any());
+        verify(bank).fetchTransactions(eq(today.minusDays(10)), eq(today), any());
     }
 
     @Test
@@ -144,6 +146,69 @@ class TransactionSyncServiceImplTest {
 
         service.sync(SyncReason.DAILY);
 
-        verify(bank).fetchTransactions(LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 1));
+        verify(bank).fetchTransactions(LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 1), null);
+    }
+
+    // --- user present and the sync on opening the app ---
+
+    private static final PsuContext BROWSER = new PsuContext("127.0.0.1", "Mozilla/5.0", null, null, null, null, null);
+
+    /** A clock the test can move forward. */
+    private static final class MovableClock extends Clock {
+        private Instant now;
+
+        MovableClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration d) {
+            now = now.plus(d);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneId.of("Europe/Madrid");
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    @Test
+    void syncsTheUserStartsPassTheirBrowserOnButTheScheduledOneNeverDoes() {
+        TransactionSource bank = source("bank", List.of());
+        var service = service(List.of(bank));
+
+        service.sync(SyncReason.MANUAL, BROWSER);
+        verify(bank).fetchTransactions(any(), any(), eq(BROWSER));
+        verify(balanceService).refreshBalances(BROWSER);
+
+        service.sync(SyncReason.DAILY, BROWSER);
+        verify(bank).fetchTransactions(any(), any(), org.mockito.ArgumentMatchers.isNull());
+        verify(balanceService).refreshBalances(null);
+    }
+
+    @Test
+    void openingTheAppSkipsTheBankWhenTheLastSyncIsRecentButTheSyncButtonNeverDoes() {
+        MovableClock clock = new MovableClock(Instant.parse("2026-12-14T10:00:00Z"));
+        TransactionSource bank = source("bank", List.of());
+        var service = new TransactionSyncServiceImpl(List.of(bank), repository, categorization, balanceService,
+                TransactionOperations.withoutTransaction(), clock);
+
+        assertThat(service.sync(SyncReason.ON_OPEN, BROWSER).skipped()).isFalse();      // first since startup
+        clock.advance(Duration.ofMinutes(14));
+        assertThat(service.sync(SyncReason.ON_OPEN, BROWSER).skipped()).isTrue();       // too soon
+        assertThat(service.sync(SyncReason.MANUAL, BROWSER).skipped()).isFalse();       // the button always syncs
+        clock.advance(Duration.ofMinutes(15));
+        assertThat(service.sync(SyncReason.ON_OPEN, BROWSER).skipped()).isFalse();      // long enough after it
+
+        verify(bank, times(3)).fetchTransactions(any(), any(), any());
     }
 }

@@ -80,13 +80,16 @@ class BalanceServiceImplTest {
     void refreshStoresBalanceAndKeepsOldOneWhenBankFails() {
         BankAccount ok = withId(new BankAccount("uid-1", "h1", "ES12 **** 0001", "Cuenta", "EUR"), 1);
         BankAccount failing = withId(new BankAccount("uid-2", "h2", "ES12 **** 0002", "Ahorro", "EUR"), 2);
+        BankConnection connection = withId(new BankConnection("Banco Santander", "ES", "s1"), 7);
+        connection.addAccount(ok);
+        connection.addAccount(failing);
         when(clientProvider.getIfAvailable()).thenReturn(client);
         when(accountRepository.findByConnectionStatusAndConnectionValidUntilAfter(eq(ConnectionStatus.ACTIVE), any()))
                 .thenReturn(List.of(ok, failing));
-        when(client.getBalances("uid-1")).thenReturn(List.of(balance("CLBD", "1234.56"), balance("CLAV", "1200.00")));
-        when(client.getBalances("uid-2")).thenThrow(new BankConnectionException("HTTP 429", null));
+        when(client.getBalances(eq("uid-1"), any(), any(), any())).thenReturn(List.of(balance("CLBD", "1234.56"), balance("CLAV", "1200.00")));
+        when(client.getBalances(eq("uid-2"), any(), any(), any())).thenThrow(new BankConnectionException("HTTP 429", null));
 
-        assertThat(service().refreshBalances()).isEqualTo(1);
+        assertThat(service().refreshBalances(null)).isEqualTo(1);
         verify(accountRepository).updateBalance(1L, new BigDecimal("1200.00"), "EUR", NOW);
         verify(accountRepository, never()).updateBalance(eq(2L), any(), any(), any());
         verify(connectionRepository, never()).markExpired(anyLong());
@@ -95,7 +98,7 @@ class BalanceServiceImplTest {
     @Test
     void refreshDoesNothingWhenEnableBankingIsNotConfigured() {
         when(clientProvider.getIfAvailable()).thenReturn(null);
-        assertThat(service().refreshBalances()).isZero();
+        assertThat(service().refreshBalances(null)).isZero();
         verifyNoInteractions(accountRepository);
     }
 
@@ -150,9 +153,9 @@ class BalanceServiceImplTest {
         when(clientProvider.getIfAvailable()).thenReturn(client);
         when(accountRepository.findByConnectionStatusAndConnectionValidUntilAfter(eq(ConnectionStatus.ACTIVE), any()))
                 .thenReturn(List.of(account));
-        when(client.getBalances("uid-1")).thenThrow(new BankConnectionException("HTTP 401", "EXPIRED_SESSION", null));
+        when(client.getBalances(eq("uid-1"), any(), any(), any())).thenThrow(new BankConnectionException("HTTP 401", "EXPIRED_SESSION", null));
 
-        assertThat(service().refreshBalances()).isZero();
+        assertThat(service().refreshBalances(null)).isZero();
         verify(connectionRepository).markExpired(7L);
     }
 }

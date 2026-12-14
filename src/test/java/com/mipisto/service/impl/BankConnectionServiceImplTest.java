@@ -45,8 +45,8 @@ class BankConnectionServiceImplTest {
     void setUp() {
         service = new BankConnectionServiceImpl(client, properties, repository, Clock.fixed(NOW, ZoneOffset.UTC));
         when(client.getAspsps("ES")).thenReturn(List.of(
-                new AspspDto("Mock ASPSP", "ES", List.of("personal", "business"), 15552000L, false),
-                new AspspDto("Business Only", "ES", List.of("business"), null, false)));
+                new AspspDto("Mock ASPSP", "ES", List.of("personal", "business"), 15552000L, false, null),
+                new AspspDto("Business Only", "ES", List.of("business"), null, false, null)));
     }
 
     @Test

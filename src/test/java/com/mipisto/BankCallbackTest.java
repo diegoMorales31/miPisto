@@ -29,8 +29,8 @@ class BankCallbackTest {
     @Test
     void successReportsAccountsAndImportedTransactions() {
         when(service.completeConnection("code", "state", null, null)).thenReturn(2);
-        when(sync.sync(SyncReason.AFTER_CONNECT)).thenReturn(new com.mipisto.dto.SyncResultDto(57, java.util.List.of()));
-        assertThat(controller(service).callback("code", "state", null, null))
+        when(sync.sync(org.mockito.ArgumentMatchers.eq(SyncReason.AFTER_CONNECT), any())).thenReturn(new com.mipisto.dto.SyncResultDto(57, java.util.List.of()));
+        assertThat(controller(service).callback("code", "state", null, null, new org.springframework.mock.web.MockHttpServletRequest()))
                 .isEqualTo("redirect:/bank?connected=2&imported=57");
     }
 
@@ -38,13 +38,27 @@ class BankCallbackTest {
     void failureMessageIsEncodedForTheUrl() {
         when(service.completeConnection(any(), any(), any(), any()))
                 .thenThrow(new BankConnectionException("Bank said: {\"error\":\"denied\"} & stop"));
-        assertThat(controller(service).callback(null, "s", "access_denied", null))
+        assertThat(controller(service).callback(null, "s", "access_denied", null, new org.springframework.mock.web.MockHttpServletRequest()))
                 .startsWith("redirect:/bank?error=")
                 .doesNotContain(" ", "{", "\"", "& stop");
     }
 
     @Test
     void notConfiguredSaysSo() {
-        assertThat(controller(null).callback("c", "s", null, null)).contains("error=Enable%20Banking%20is%20not%20configured");
+        assertThat(controller(null).callback("c", "s", null, null, new org.springframework.mock.web.MockHttpServletRequest())).contains("error=Enable%20Banking%20is%20not%20configured");
+    }
+
+    @Test
+    void theSyncAfterABankLoginIsUserPresent() {
+        when(service.completeConnection("code", "state", null, null)).thenReturn(1);
+        when(sync.sync(org.mockito.ArgumentMatchers.eq(SyncReason.AFTER_CONNECT), any()))
+                .thenReturn(new com.mipisto.dto.SyncResultDto(0, java.util.List.of()));
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setRemoteAddr("127.0.0.1");
+
+        controller(service).callback("code", "state", null, null, request);
+
+        org.mockito.Mockito.verify(sync).sync(org.mockito.ArgumentMatchers.eq(SyncReason.AFTER_CONNECT),
+                org.mockito.ArgumentMatchers.argThat(psu -> psu != null && "127.0.0.1".equals(psu.ipAddress())));
     }
 }

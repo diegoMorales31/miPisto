@@ -4,6 +4,7 @@ import com.mipisto.dto.ImportedTransaction;
 import com.mipisto.dto.SourceResult;
 import com.mipisto.dto.SyncResultDto;
 import com.mipisto.entity.Transaction;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.integration.TransactionSource;
 import com.mipisto.repository.TransactionRepository;
 import com.mipisto.service.BalanceService;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +37,9 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
 
     private static final Logger log = LoggerFactory.getLogger(TransactionSyncServiceImpl.class);
 
+    /** Opening the app syncs only when the last sync finished longer ago than this. */
+    static final Duration ON_OPEN_MIN_INTERVAL = Duration.ofMinutes(15);
+
     private final List<TransactionSource> sources;
     private final TransactionRepository transactionRepository;
     private final CategorizationService categorizationService;
@@ -41,6 +47,8 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
     private final TransactionOperations transactions;
     private final Clock clock;
     private final ReentrantLock running = new ReentrantLock(true);
+    /** When the last sync finished (with or without problems); null until the first one since startup. */
+    private volatile Instant lastFinished;
 
     public TransactionSyncServiceImpl(List<TransactionSource> sources,
                                       TransactionRepository transactionRepository,
@@ -67,31 +75,52 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
     }
 
     @Override
-    public SyncResultDto sync(SyncReason reason) {
+    public SyncResultDto sync(SyncReason reason, PsuContext psu) {
+        PsuContext user = reason.userPresent() ? psu : null;
         LocalDate today = LocalDate.now(clock);
-        return sync(today.minusDays(reason.days()), today);
-    }
-
-    /** Both dates inclusive. Waits while another sync runs. */
-    SyncResultDto sync(LocalDate from, LocalDate to) {
+        LocalDate from = today.minusDays(reason.days());
+        if (reason != SyncReason.ON_OPEN) {
+            return sync(from, today, user);
+        }
+        // Opening the app must never queue behind a running sync or repeat one that just finished.
+        Instant last = lastFinished;
+        if (last != null && last.plus(ON_OPEN_MIN_INTERVAL).isAfter(clock.instant())) {
+            return SyncResultDto.skippedResult();
+        }
         if (!running.tryLock()) {
-            log.info("Another sync is running; waiting for it to finish");
-            running.lock();
+            return SyncResultDto.skippedResult();
         }
         try {
-            return syncAllSources(from, to);
+            return syncAllSources(from, today, user);
         } finally {
             running.unlock();
         }
     }
 
-    private SyncResultDto syncAllSources(LocalDate from, LocalDate to) {
+    /** Both dates inclusive, background reads. Waits while another sync runs. */
+    SyncResultDto sync(LocalDate from, LocalDate to) {
+        return sync(from, to, null);
+    }
+
+    private SyncResultDto sync(LocalDate from, LocalDate to, PsuContext psu) {
+        if (!running.tryLock()) {
+            log.info("Another sync is running; waiting for it to finish");
+            running.lock();
+        }
+        try {
+            return syncAllSources(from, to, psu);
+        } finally {
+            running.unlock();
+        }
+    }
+
+    private SyncResultDto syncAllSources(LocalDate from, LocalDate to, PsuContext psu) {
         int imported = 0;
         List<String> problems = new ArrayList<>();
         for (TransactionSource source : sources) {
             List<ImportedTransaction> fetched;
             try {
-                SourceResult result = source.fetchTransactions(from, to);
+                SourceResult result = source.fetchTransactions(from, to, psu);
                 fetched = result.transactions();
                 problems.addAll(result.problems());
             } catch (RuntimeException e) {
@@ -110,8 +139,10 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
                 problems.add("Could not save transactions from " + source.name() + ". Try again later.");
             }
         }
-        balanceService.refreshBalances();
-        log.info("Sync {} → {}: {} new transactions, {} problem(s)", from, to, imported, problems.size());
+        balanceService.refreshBalances(psu);
+        lastFinished = clock.instant();
+        log.info("Sync {} → {} ({}): {} new transactions, {} problem(s)", from, to,
+                psu != null ? "user present" : "background", imported, problems.size());
         return new SyncResultDto(imported, List.copyOf(problems));
     }
 

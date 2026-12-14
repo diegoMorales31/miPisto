@@ -3,8 +3,10 @@ package com.mipisto.integration.enablebanking;
 import com.mipisto.dto.ImportedTransaction;
 import com.mipisto.dto.SourceResult;
 import com.mipisto.entity.BankAccount;
+import com.mipisto.entity.BankConnection;
 import com.mipisto.entity.ConnectionStatus;
 import com.mipisto.exception.BankConnectionException;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.integration.TransactionSource;
 import com.mipisto.repository.BankAccountRepository;
 import com.mipisto.repository.BankConnectionRepository;
@@ -53,7 +55,7 @@ public class EnableBankingTransactionSource implements TransactionSource {
     }
 
     @Override
-    public SourceResult fetchTransactions(LocalDate from, LocalDate to) {
+    public SourceResult fetchTransactions(LocalDate from, LocalDate to, PsuContext psu) {
         List<ImportedTransaction> result = new ArrayList<>();
         // One line per bank, even when several of its accounts fail for the same reason.
         Set<String> problems = new LinkedHashSet<>();
@@ -67,7 +69,9 @@ public class EnableBankingTransactionSource implements TransactionSource {
             }
             String accountKey = account.getIdentificationHash() != null ? account.getIdentificationHash() : account.getUid();
             try {
-                var transactions = client.getTransactions(account.getUid(), from, to);
+                BankConnection connection = account.getConnection();
+                var transactions = client.getTransactions(account.getUid(), from, to,
+                        connection.getAspspName(), connection.getAspspCountry(), psu);
                 log.info("Enable Banking account {}: {} transactions received", account.getIbanMasked(), transactions.size());
                 result.addAll(EnableBankingTransactionMapper.map(accountKey, transactions));
             } catch (BankConnectionException e) {

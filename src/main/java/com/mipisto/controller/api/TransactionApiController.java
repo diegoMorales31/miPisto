@@ -5,9 +5,11 @@ import com.mipisto.dto.MonthTransactionsDto;
 import com.mipisto.dto.SyncResultDto;
 import com.mipisto.dto.TransactionDto;
 import com.mipisto.dto.UpdateCategoryRequest;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.service.SyncReason;
 import com.mipisto.service.TransactionService;
 import com.mipisto.service.TransactionSyncService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,8 +58,13 @@ public class TransactionApiController {
         return transactionService.summarize(month != null ? month : YearMonth.now(clock));
     }
 
+    /**
+     * Syncs as the signed-in user (user present). {@code ?reason=open} is the sync on opening the app, which
+     * is skipped when the last sync is recent; without it, the Sync button.
+     */
     @PostMapping("/sync")
-    public SyncResultDto sync() {
-        return transactionSyncService.sync(SyncReason.MANUAL);
+    public SyncResultDto sync(@RequestParam(required = false) String reason, HttpServletRequest request) {
+        SyncReason why = "open".equals(reason) ? SyncReason.ON_OPEN : SyncReason.MANUAL;
+        return transactionSyncService.sync(why, PsuContext.from(request));
     }
 }

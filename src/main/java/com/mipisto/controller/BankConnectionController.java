@@ -2,9 +2,11 @@ package com.mipisto.controller;
 
 import com.mipisto.exception.BankConnectionException;
 import com.mipisto.exception.BankNotConfiguredException;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.service.BankConnectionService;
 import com.mipisto.service.SyncReason;
 import com.mipisto.service.TransactionSyncService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,7 +39,8 @@ public class BankConnectionController {
     public String callback(@RequestParam(required = false) String code,
                            @RequestParam(required = false) String state,
                            @RequestParam(required = false) String error,
-                           @RequestParam(name = "error_description", required = false) String errorDescription) {
+                           @RequestParam(name = "error_description", required = false) String errorDescription,
+                           HttpServletRequest request) {
         Map<String, Object> result = new LinkedHashMap<>();
         BankConnectionService service = bankConnectionService.getIfAvailable();
         if (service == null) {
@@ -45,7 +48,7 @@ public class BankConnectionController {
         } else {
             try {
                 int accounts = service.completeConnection(code, state, error, errorDescription);
-                int imported = transactionSyncService.sync(SyncReason.AFTER_CONNECT).imported();
+                int imported = transactionSyncService.sync(SyncReason.AFTER_CONNECT, PsuContext.from(request)).imported();
                 result.put("connected", accounts);
                 result.put("imported", imported);
             } catch (BankConnectionException e) {

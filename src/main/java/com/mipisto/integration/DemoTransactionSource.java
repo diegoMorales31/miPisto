@@ -53,7 +53,7 @@ public class DemoTransactionSource implements TransactionSource {
     }
 
     @Override
-    public SourceResult fetchTransactions(LocalDate from, LocalDate to) {
+    public SourceResult fetchTransactions(LocalDate from, LocalDate to, PsuContext psu) {
         LocalDate today = LocalDate.now(clock);
         LocalDate end = to.isAfter(today) ? today : to;
         List<ImportedTransaction> result = new ArrayList<>();

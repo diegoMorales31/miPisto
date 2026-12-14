@@ -3,6 +3,7 @@ package com.mipisto.integration.enablebanking;
 import com.mipisto.config.EnableBankingProperties;
 import com.mipisto.dto.enablebanking.ApiTransaction;
 import com.mipisto.exception.BankConnectionException;
+import com.mipisto.integration.PsuContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -21,10 +22,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.ExpectedCount.once;
 
 class EnableBankingClientTest {
 
@@ -40,7 +43,7 @@ class EnableBankingClientTest {
         EnableBankingJwtSigner signer = mock(EnableBankingJwtSigner.class);
         when(signer.token()).thenReturn("test-jwt");
         var properties = new EnableBankingProperties("app", null, URI.create(API), "https://localhost:8443/bank/callback", "ES", "personal");
-        client = new EnableBankingClient(builder, properties, signer);
+        client = new EnableBankingClient(builder, properties, signer, java.time.Clock.systemUTC());
     }
 
     @Test
@@ -121,5 +124,107 @@ class EnableBankingClientTest {
         assertThat(EnableBankingClient.errorCode("{\"error\": \"ASPSP_RATE_LIMIT_EXCEEDED\"}")).isEqualTo("ASPSP_RATE_LIMIT_EXCEEDED");
         assertThat(EnableBankingClient.errorCode("{\"message\":\"Invalid JWT\"}")).isNull();
         assertThat(EnableBankingClient.errorCode(null)).isNull();
+    }
+
+    // --- PSU headers: "user present" reads (Enable Banking: all required headers, or none) ---
+
+    private static final PsuContext BROWSER = new PsuContext("127.0.0.1", "Mozilla/5.0 Test", null,
+            "application/json", null, "gzip", "es-ES");
+    private static final String BALANCES = API + "/accounts/acc-1/balances";
+    private static final String NO_BALANCES = "{\"balances\":[]}";
+
+    private void banksRequire(String requiredHeadersJson) {
+        server.expect(once(), requestTo(API + "/aspsps?country=ES"))
+                .andRespond(withSuccess("{\"aspsps\":[{\"name\":\"Banco Santander\",\"country\":\"ES\","
+                        + "\"required_psu_headers\":" + requiredHeadersJson + "}]}", MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void sendsExactlyTheHeadersTheBankRequires() {
+        banksRequire("[\"Psu-Ip-Address\",\"Psu-Accept-Language\"]");
+        server.expect(requestTo(BALANCES))
+                .andExpect(header("Psu-Ip-Address", "127.0.0.1"))
+                .andExpect(header("Psu-Accept-Language", "es-ES"))
+                .andExpect(headerDoesNotExist("Psu-User-Agent"))
+                .andRespond(withSuccess(NO_BALANCES, MediaType.APPLICATION_JSON));
+
+        client.getBalances("acc-1", "Banco Santander", "ES", BROWSER);
+        server.verify();
+    }
+
+    @Test
+    void whenTheBankNamesNoHeadersSendsIpAddressAndUserAgent() {
+        banksRequire("[]");
+        server.expect(requestTo(BALANCES))
+                .andExpect(header("Psu-Ip-Address", "127.0.0.1"))
+                .andExpect(header("Psu-User-Agent", "Mozilla/5.0 Test"))
+                .andExpect(headerDoesNotExist("Psu-Accept"))
+                .andRespond(withSuccess(NO_BALANCES, MediaType.APPLICATION_JSON));
+
+        client.getBalances("acc-1", "Banco Santander", "ES", BROWSER);
+        server.verify();
+    }
+
+    @Test
+    void aRequiredHeaderWeCannotFillMeansABackgroundReadWithNoHeaders() {
+        banksRequire("[\"Psu-Ip-Address\",\"Psu-Geo-Location\"]");
+        server.expect(requestTo(BALANCES))
+                .andExpect(headerDoesNotExist("Psu-Ip-Address"))
+                .andExpect(headerDoesNotExist("Psu-Geo-Location"))
+                .andRespond(withSuccess(NO_BALANCES, MediaType.APPLICATION_JSON));
+
+        client.getBalances("acc-1", "Banco Santander", "ES", BROWSER);
+        server.verify();
+    }
+
+    @Test
+    void backgroundReadsSendNoHeadersAndDoNotAskForTheBankList() {
+        server.expect(requestTo(BALANCES))
+                .andExpect(headerDoesNotExist("Psu-Ip-Address"))
+                .andExpect(headerDoesNotExist("Psu-User-Agent"))
+                .andRespond(withSuccess(NO_BALANCES, MediaType.APPLICATION_JSON));
+
+        client.getBalances("acc-1", "Banco Santander", "ES", null);
+        server.verify();
+    }
+
+    @Test
+    void aRefusedUserPresentReadIsRetriedOnceInTheBackground() {
+        banksRequire("[]");
+        server.expect(requestTo(BALANCES))
+                .andExpect(header("Psu-Ip-Address", "127.0.0.1"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\":400,\"error\":\"WRONG_REQUEST_PARAMETERS\"}"));
+        server.expect(requestTo(BALANCES))
+                .andExpect(headerDoesNotExist("Psu-Ip-Address"))
+                .andRespond(withSuccess(NO_BALANCES, MediaType.APPLICATION_JSON));
+
+        assertThat(client.getBalances("acc-1", "Banco Santander", "ES", BROWSER)).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void theDailyLimitIsNotRetried() {
+        banksRequire("[]");
+        server.expect(once(), requestTo(BALANCES))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\":429,\"error\":\"ASPSP_RATE_LIMIT_EXCEEDED\"}"));
+
+        assertThatThrownBy(() -> client.getBalances("acc-1", "Banco Santander", "ES", BROWSER))
+                .isInstanceOfSatisfying(BankConnectionException.class, e -> assertThat(e.isRateLimited()).isTrue());
+        server.verify();
+    }
+
+    @Test
+    void theBankListIsAskedOncePerCountryAndReused() {
+        banksRequire("[]");
+        server.expect(requestTo(BALANCES)).andRespond(withSuccess(NO_BALANCES, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API + "/accounts/acc-1/transactions?date_from=2026-12-01&date_to=2026-12-14"))
+                .andExpect(header("Psu-Ip-Address", "127.0.0.1"))
+                .andRespond(withSuccess("{\"transactions\":[]}", MediaType.APPLICATION_JSON));
+
+        client.getBalances("acc-1", "Banco Santander", "ES", BROWSER);
+        client.getTransactions("acc-1", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 14), "Banco Santander", "ES", BROWSER);
+        server.verify();
     }
 }

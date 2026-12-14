@@ -6,6 +6,7 @@ import com.mipisto.dto.SyncResultDto;
 import com.mipisto.entity.BankAccount;
 import com.mipisto.entity.BankConnection;
 import com.mipisto.entity.ConnectionStatus;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.integration.TransactionSource;
 import com.mipisto.repository.BankAccountRepository;
 import com.mipisto.repository.BankConnectionRepository;
@@ -51,7 +52,7 @@ class SyncIntegrationTest {
         }
 
         @Override
-        public SourceResult fetchTransactions(LocalDate from, LocalDate to) {
+        public SourceResult fetchTransactions(LocalDate from, LocalDate to, PsuContext psu) {
             mostInsideAtOnce.accumulateAndGet(inside.incrementAndGet(), Math::max);
             try {
                 Thread.sleep(300);

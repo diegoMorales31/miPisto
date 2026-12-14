@@ -6,6 +6,7 @@ import com.mipisto.dto.enablebanking.ApiBalance;
 import com.mipisto.entity.BankAccount;
 import com.mipisto.entity.ConnectionStatus;
 import com.mipisto.exception.BankConnectionException;
+import com.mipisto.integration.PsuContext;
 import com.mipisto.integration.enablebanking.EnableBankingClient;
 import com.mipisto.repository.BankAccountRepository;
 import com.mipisto.repository.BankConnectionRepository;
@@ -63,7 +64,7 @@ public class BalanceServiceImpl implements BalanceService {
      * everything in one short transaction.
      */
     @Override
-    public int refreshBalances() {
+    public int refreshBalances(PsuContext psu) {
         EnableBankingClient api = client.getIfAvailable();
         if (api == null) {
             return 0;
@@ -74,7 +75,8 @@ public class BalanceServiceImpl implements BalanceService {
         for (BankAccount account : accountRepository
                 .findByConnectionStatusAndConnectionValidUntilAfter(ConnectionStatus.ACTIVE, now)) {
             try {
-                Optional<ApiBalance> best = pickBalance(api.getBalances(account.getUid()));
+                Optional<ApiBalance> best = pickBalance(api.getBalances(account.getUid(),
+                        account.getConnection().getAspspName(), account.getConnection().getAspspCountry(), psu));
                 if (best.isEmpty()) {
                     log.warn("Enable Banking account {}: no usable balance returned", account.getIbanMasked());
                     continue;
