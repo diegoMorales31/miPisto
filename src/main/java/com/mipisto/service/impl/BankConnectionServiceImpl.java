@@ -13,6 +13,8 @@ import com.mipisto.exception.BankConnectionException;
 import com.mipisto.integration.enablebanking.EnableBankingClient;
 import com.mipisto.repository.BankConnectionRepository;
 import com.mipisto.service.BankConnectionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,8 @@ import java.util.UUID;
 @Service
 @ConditionalOnProperty(prefix = "enablebanking", name = "app-id")
 public class BankConnectionServiceImpl implements BankConnectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(BankConnectionServiceImpl.class);
 
     /** Connections shown on the Bank page: working ones, and ones the bank ended (so the user can reconnect). */
     static final List<ConnectionStatus> SHOWN_STATUSES = List.of(ConnectionStatus.ACTIVE, ConnectionStatus.EXPIRED);
@@ -112,13 +116,24 @@ public class BankConnectionServiceImpl implements BankConnectionService {
             throw e;
         }
 
+        List<SessionResponse.Account> accounts = session.accounts() == null ? List.of() : session.accounts();
+        Instant validUntil = parseValidUntil(session);
+        log.info("Bank login {} ({}): {} account(s) shared, access until {}",
+                connection.getAspspName(), connection.getAspspCountry(), accounts.size(), validUntil);
+        // Checked before anything is replaced: an empty login must never switch off a working one.
+        if (accounts.isEmpty()) {
+            connection.fail();
+            closeSession(session.sessionId());
+            throw new BankConnectionException(connection.getAspspName()
+                    + " did not share any account. Connect again and select the account(s) MiPisto should read.");
+        }
+
         // A new login replaces the previous one for the same bank, whether it was still active or had expired.
         for (BankConnection old : connectionRepository.findByStatusInAndAspspNameAndAspspCountry(
                 SHOWN_STATUSES, connection.getAspspName(), connection.getAspspCountry())) {
             old.replace();
         }
-        connection.activate(session.sessionId(), parseValidUntil(session), clock.instant());
-        List<SessionResponse.Account> accounts = session.accounts() == null ? List.of() : session.accounts();
+        connection.activate(session.sessionId(), validUntil, clock.instant());
         for (SessionResponse.Account account : accounts) {
             connection.addAccount(new BankAccount(
                     account.uid(),
@@ -137,6 +152,18 @@ public class BankConnectionServiceImpl implements BankConnectionService {
         return connectionRepository.findByStatusInOrderByCreatedAtDesc(SHOWN_STATUSES).stream()
                 .map(c -> BankConnectionDto.from(c, now))
                 .toList();
+    }
+
+    /** Best effort: a session that cannot be closed must not hide the user's real outcome. */
+    private void closeSession(String sessionId) {
+        if (sessionId == null) {
+            return;
+        }
+        try {
+            client.deleteSession(sessionId);
+        } catch (BankConnectionException e) {
+            log.warn("Could not close an Enable Banking session: {}", e.getMessage());
+        }
     }
 
     private Instant parseValidUntil(SessionResponse session) {

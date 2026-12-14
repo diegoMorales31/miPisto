@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -122,5 +123,51 @@ class BankConnectionServiceImplTest {
             assertThat(a.getIdentificationHash()).isEqualTo("h-1");
         });
         assertThat(old.getStatus()).isEqualTo(ConnectionStatus.REPLACED);
+    }
+
+    /** A pending login to "Mock ASPSP" whose session shares {@code accounts}, plus a working older login. */
+    private BankConnection[] loginSharing(List<SessionResponse.Account> accounts) {
+        BankConnection pending = new BankConnection("Mock ASPSP", "ES", "s1");
+        BankConnection working = new BankConnection("Mock ASPSP", "ES", "s0");
+        working.activate("old-session", NOW.plusSeconds(3600), Instant.parse("2026-11-01T00:00:00Z"));
+        when(repository.findByState("s1")).thenReturn(Optional.of(pending));
+        when(repository.findByStatusInAndAspspNameAndAspspCountry(BankConnectionServiceImpl.SHOWN_STATUSES, "Mock ASPSP", "ES"))
+                .thenReturn(List.of(working));
+        when(client.createSession("code")).thenReturn(new SessionResponse("empty-session", accounts,
+                new SessionResponse.Access("2027-02-24T10:00:00.000000+00:00")));
+        return new BankConnection[] {pending, working};
+    }
+
+    @Test
+    void aLoginThatSharesNoAccountFailsAndLeavesTheWorkingConnectionAlone() {
+        BankConnection[] c = loginSharing(List.of());
+
+        assertThatThrownBy(() -> service.completeConnection("code", "s1", null, null))
+                .isInstanceOf(BankConnectionException.class)
+                .hasMessage("Mock ASPSP did not share any account. Connect again and select the account(s) MiPisto should read.");
+        assertThat(c[0].getStatus()).isEqualTo(ConnectionStatus.FAILED);
+        assertThat(c[0].getAccounts()).isEmpty();
+        assertThat(c[1].getStatus()).isEqualTo(ConnectionStatus.ACTIVE);
+        verify(client).deleteSession("empty-session");
+    }
+
+    @Test
+    void aMissingAccountListIsTreatedAsNoAccount() {
+        BankConnection[] c = loginSharing(null);
+
+        assertThatThrownBy(() -> service.completeConnection("code", "s1", null, null))
+                .hasMessageContaining("did not share any account");
+        assertThat(c[0].getStatus()).isEqualTo(ConnectionStatus.FAILED);
+        assertThat(c[1].getStatus()).isEqualTo(ConnectionStatus.ACTIVE);
+    }
+
+    @Test
+    void whenTheEmptySessionCannotBeClosedTheUserStillGetsTheRealReason() {
+        BankConnection[] c = loginSharing(List.of());
+        doThrow(new BankConnectionException("HTTP 500")).when(client).deleteSession("empty-session");
+
+        assertThatThrownBy(() -> service.completeConnection("code", "s1", null, null))
+                .hasMessageContaining("did not share any account");
+        assertThat(c[0].getStatus()).isEqualTo(ConnectionStatus.FAILED);
     }
 }

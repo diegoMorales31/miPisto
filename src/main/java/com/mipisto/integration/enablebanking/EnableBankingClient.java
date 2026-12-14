@@ -75,6 +75,17 @@ public class EnableBankingClient {
                 .body(SessionResponse.class));
     }
 
+    /**
+     * Ends a session. Enable Banking also closes the consent at the bank "if possible"
+     * (DELETE /sessions/{session_id}, answers 200 {"message": "OK"}).
+     */
+    public void deleteSession(String sessionId) {
+        call("close the session", () -> restClient.delete()
+                .uri("/sessions/{id}", sessionId)
+                .retrieve()
+                .toBodilessEntity());
+    }
+
     /** All transactions of an account between the dates (inclusive), following continuation keys. */
     public List<ApiTransaction> getTransactions(String accountUid, LocalDate from, LocalDate to) {
         List<ApiTransaction> all = new ArrayList<>();
