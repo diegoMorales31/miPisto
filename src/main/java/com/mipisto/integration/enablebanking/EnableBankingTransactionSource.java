@@ -7,6 +7,7 @@ import com.mipisto.entity.ConnectionStatus;
 import com.mipisto.exception.BankConnectionException;
 import com.mipisto.integration.TransactionSource;
 import com.mipisto.repository.BankAccountRepository;
+import com.mipisto.repository.BankConnectionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,10 +35,13 @@ public class EnableBankingTransactionSource implements TransactionSource {
 
     private final EnableBankingClient client;
     private final BankAccountRepository accountRepository;
+    private final BankConnectionRepository connectionRepository;
 
-    public EnableBankingTransactionSource(EnableBankingClient client, BankAccountRepository accountRepository) {
+    public EnableBankingTransactionSource(EnableBankingClient client, BankAccountRepository accountRepository,
+                                          BankConnectionRepository connectionRepository) {
         this.client = client;
         this.accountRepository = accountRepository;
+        this.connectionRepository = connectionRepository;
     }
 
     @Override
@@ -66,6 +70,9 @@ public class EnableBankingTransactionSource implements TransactionSource {
             } catch (BankConnectionException e) {
                 log.error("Enable Banking account {}: {}", account.getIbanMasked(), e.getMessage());
                 if (e.isSessionGone()) {
+                    // Called with no transaction open: store it directly, and update the loaded copy so the
+                    // bank's other accounts in this loop are skipped.
+                    connectionRepository.markExpired(account.getConnection().getId());
                     account.getConnection().markExpired();
                 }
                 problems.add(account.getConnection().getAspspName() + ": " + e.userReason());

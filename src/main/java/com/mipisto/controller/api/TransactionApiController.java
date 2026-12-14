@@ -5,6 +5,7 @@ import com.mipisto.dto.MonthTransactionsDto;
 import com.mipisto.dto.SyncResultDto;
 import com.mipisto.dto.TransactionDto;
 import com.mipisto.dto.UpdateCategoryRequest;
+import com.mipisto.service.SyncReason;
 import com.mipisto.service.TransactionService;
 import com.mipisto.service.TransactionSyncService;
 import jakarta.validation.Valid;
@@ -18,15 +19,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.time.YearMonth;
 
 @RestController
 @RequestMapping("/api")
 public class TransactionApiController {
-
-    /** How far back a manual sync looks. */
-    static final int SYNC_DAYS = 90;
 
     private final TransactionService transactionService;
     private final TransactionSyncService transactionSyncService;
@@ -58,7 +55,6 @@ public class TransactionApiController {
 
     @PostMapping("/sync")
     public SyncResultDto sync() {
-        LocalDate today = LocalDate.now();
-        return transactionSyncService.sync(today.minusDays(SYNC_DAYS), today);
+        return transactionSyncService.sync(SyncReason.MANUAL);
     }
 }

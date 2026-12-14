@@ -9,15 +9,22 @@ import com.mipisto.entity.Transaction;
 import com.mipisto.integration.TransactionSource;
 import com.mipisto.repository.TransactionRepository;
 import com.mipisto.service.CategorizationService;
+import com.mipisto.service.SyncReason;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -31,6 +38,14 @@ class TransactionSyncServiceImplTest {
     private final Category groceries = new Category("Groceries", "#000000", true);
     private final LocalDate from = LocalDate.of(2026, 11, 1);
     private final LocalDate to = LocalDate.of(2026, 11, 30);
+
+    /** 14 Dec 2026, 07:00 in Madrid. */
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-14T06:00:00Z"), ZoneId.of("Europe/Madrid"));
+
+    private TransactionSyncServiceImpl service(List<TransactionSource> sources) {
+        return new TransactionSyncServiceImpl(sources, repository, categorization, balanceService,
+                TransactionOperations.withoutTransaction(), clock);
+    }
 
     private static TransactionSource source(String name, List<ImportedTransaction> transactions) {
         TransactionSource s = mock(TransactionSource.class);
@@ -48,8 +63,7 @@ class TransactionSyncServiceImplTest {
     void storesOnlyNewTransactionsCategorized() {
         when(repository.existsBySourceAndExternalId("bank", "a")).thenReturn(true);
         when(categorization.categorize(any(), any(), any())).thenReturn(groceries);
-        var service = new TransactionSyncServiceImpl(
-                List.of(source("bank", List.of(imported("a"), imported("b")))), repository, categorization, balanceService);
+        var service = service(List.of(source("bank", List.of(imported("a"), imported("b")))));
 
         SyncResultDto result = service.sync(from, to);
 
@@ -68,8 +82,7 @@ class TransactionSyncServiceImplTest {
         when(broken.name()).thenReturn("broken");
         when(broken.fetchTransactions(any(), any())).thenThrow(new IllegalStateException("bank down"));
         when(categorization.categorize(any(), any(), any())).thenReturn(groceries);
-        var service = new TransactionSyncServiceImpl(
-                List.of(broken, source("bank", List.of(imported("x")))), repository, categorization, balanceService);
+        var service = service(List.of(broken, source("bank", List.of(imported("x")))));
 
         SyncResultDto result = service.sync(from, to);
         assertThat(result.imported()).isEqualTo(1);
@@ -83,12 +96,41 @@ class TransactionSyncServiceImplTest {
         when(bank.name()).thenReturn("enablebanking");
         when(bank.fetchTransactions(any(), any())).thenReturn(new SourceResult(List.of(),
                 List.of("Banco Santander: bank access has expired. Reconnect your bank to keep syncing.")));
-        var service = new TransactionSyncServiceImpl(List.of(bank), repository, categorization, balanceService);
+        var service = service(List.of(bank));
 
         SyncResultDto result = service.sync(from, to);
 
         assertThat(result.imported()).isZero();
         assertThat(result.problems()).singleElement().asString().startsWith("Banco Santander: bank access has expired");
         verify(balanceService).refreshBalances();
+    }
+
+    @Test
+    void aSourceThatCannotBeSavedIsReportedAndTheOthersKeepTheirTransactions() {
+        when(categorization.categorize(any(), any(), any())).thenReturn(groceries);
+        when(repository.save(argThat(t -> t != null && t.getSource().equals("broken-db"))))
+                .thenThrow(new IllegalStateException("constraint violated"));
+        var service = service(List.of(
+                source("bank", List.of(imported("a"))), source("broken-db", List.of(imported("b")))));
+
+        SyncResultDto result = service.sync(from, to);
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.problems()).containsExactly("Could not save transactions from broken-db. Try again later.");
+        verify(balanceService).refreshBalances();
+    }
+
+    @Test
+    void eachReasonLooksBackItsOwnNumberOfDaysEndingToday() {
+        TransactionSource bank = source("bank", List.of());
+        var service = service(List.of(bank));
+        LocalDate today = LocalDate.of(2026, 12, 14);
+
+        service.sync(SyncReason.MANUAL);
+        service.sync(SyncReason.DAILY);
+        service.sync(SyncReason.AFTER_CONNECT);
+
+        verify(bank, times(2)).fetchTransactions(eq(today.minusDays(90)), eq(today));
+        verify(bank).fetchTransactions(eq(today.minusDays(10)), eq(today));
     }
 }

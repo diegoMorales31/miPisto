@@ -4,7 +4,11 @@ import com.mipisto.entity.BankAccount;
 import com.mipisto.entity.ConnectionStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -25,4 +29,11 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, Long> 
      */
     @EntityGraph(attributePaths = "connection")
     List<BankAccount> findByBalanceIsNotNullAndConnectionStatusInOrderByNameAsc(Collection<ConnectionStatus> statuses);
+
+    /** Stores a freshly fetched balance; runs in the caller's (short) transaction. */
+    @Modifying
+    @Query("update BankAccount a set a.balance = :balance, a.balanceCurrency = :currency, a.balanceUpdatedAt = :at "
+            + "where a.id = :id")
+    int updateBalance(@Param("id") Long id, @Param("balance") BigDecimal balance,
+                      @Param("currency") String currency, @Param("at") Instant at);
 }

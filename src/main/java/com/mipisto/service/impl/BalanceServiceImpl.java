@@ -8,12 +8,17 @@ import com.mipisto.entity.ConnectionStatus;
 import com.mipisto.exception.BankConnectionException;
 import com.mipisto.integration.enablebanking.EnableBankingClient;
 import com.mipisto.repository.BankAccountRepository;
+import com.mipisto.repository.BankConnectionRepository;
 import com.mipisto.service.BalanceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -23,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.TreeMap;
 
 @Service
@@ -36,21 +43,39 @@ public class BalanceServiceImpl implements BalanceService {
     /** Absent when enablebanking.app-id is not set. */
     private final ObjectProvider<EnableBankingClient> client;
     private final BankAccountRepository accountRepository;
+    private final BankConnectionRepository connectionRepository;
+    private final TransactionOperations transactions;
 
-    public BalanceServiceImpl(ObjectProvider<EnableBankingClient> client, BankAccountRepository accountRepository) {
-        this.client = client;
-        this.accountRepository = accountRepository;
+    @Autowired
+    public BalanceServiceImpl(ObjectProvider<EnableBankingClient> client, BankAccountRepository accountRepository,
+                              BankConnectionRepository connectionRepository, PlatformTransactionManager txManager) {
+        this(client, accountRepository, connectionRepository, new TransactionTemplate(txManager));
     }
 
+    BalanceServiceImpl(ObjectProvider<EnableBankingClient> client, BankAccountRepository accountRepository,
+                       BankConnectionRepository connectionRepository, TransactionOperations transactions) {
+        this.client = client;
+        this.accountRepository = accountRepository;
+        this.connectionRepository = connectionRepository;
+        this.transactions = transactions;
+    }
+
+    private record FetchedBalance(Long accountId, BigDecimal amount, String currency) {
+    }
+
+    /**
+     * Asks the bank first, with no database transaction open (each call can take seconds), then stores
+     * everything in one short transaction.
+     */
     @Override
-    @Transactional
     public int refreshBalances() {
         EnableBankingClient api = client.getIfAvailable();
         if (api == null) {
             return 0;
         }
-        int updated = 0;
         Instant now = Instant.now();
+        List<FetchedBalance> fetched = new ArrayList<>();
+        Set<Long> expiredConnections = new LinkedHashSet<>();
         for (BankAccount account : accountRepository
                 .findByConnectionStatusAndConnectionValidUntilAfter(ConnectionStatus.ACTIVE, now)) {
             try {
@@ -60,21 +85,24 @@ public class BalanceServiceImpl implements BalanceService {
                     continue;
                 }
                 ApiBalance balance = best.get();
-                account.updateBalance(new BigDecimal(balance.balanceAmount().amount()),
-                        balance.balanceAmount().currency(), now);
-                updated++;
+                fetched.add(new FetchedBalance(account.getId(), new BigDecimal(balance.balanceAmount().amount()),
+                        balance.balanceAmount().currency()));
             } catch (BankConnectionException e) {
                 // Keep the last known balance; one failing account must not hide the others.
                 log.error("Enable Banking account {}: could not refresh balance: {}",
                         account.getIbanMasked(), e.getMessage());
                 if (e.isSessionGone()) {
-                    account.getConnection().markExpired();
+                    expiredConnections.add(account.getConnection().getId());
                 }
             } catch (NumberFormatException e) {
                 log.error("Enable Banking account {}: unreadable balance: {}", account.getIbanMasked(), e.getMessage());
             }
         }
-        return updated;
+        transactions.executeWithoutResult(status -> {
+            fetched.forEach(b -> accountRepository.updateBalance(b.accountId(), b.amount(), b.currency(), now));
+            expiredConnections.forEach(connectionRepository::markExpired);
+        });
+        return fetched.size();
     }
 
     @Override

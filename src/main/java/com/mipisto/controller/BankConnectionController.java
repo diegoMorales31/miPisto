@@ -3,6 +3,7 @@ package com.mipisto.controller;
 import com.mipisto.exception.BankConnectionException;
 import com.mipisto.exception.BankNotConfiguredException;
 import com.mipisto.service.BankConnectionService;
+import com.mipisto.service.SyncReason;
 import com.mipisto.service.TransactionSyncService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Controller;
@@ -11,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -22,8 +22,6 @@ import java.util.stream.Collectors;
  */
 @Controller
 public class BankConnectionController {
-
-    private static final int FIRST_SYNC_DAYS = 90;
 
     /** Absent when enablebanking.app-id is not set. */
     private final ObjectProvider<BankConnectionService> bankConnectionService;
@@ -47,8 +45,7 @@ public class BankConnectionController {
         } else {
             try {
                 int accounts = service.completeConnection(code, state, error, errorDescription);
-                LocalDate today = LocalDate.now();
-                int imported = transactionSyncService.sync(today.minusDays(FIRST_SYNC_DAYS), today).imported();
+                int imported = transactionSyncService.sync(SyncReason.AFTER_CONNECT).imported();
                 result.put("connected", accounts);
                 result.put("imported", imported);
             } catch (BankConnectionException e) {

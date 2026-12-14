@@ -3,6 +3,7 @@ package com.mipisto;
 import com.mipisto.controller.BankConnectionController;
 import com.mipisto.exception.BankConnectionException;
 import com.mipisto.service.BankConnectionService;
+import com.mipisto.service.SyncReason;
 import com.mipisto.service.TransactionSyncService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -28,7 +29,7 @@ class BankCallbackTest {
     @Test
     void successReportsAccountsAndImportedTransactions() {
         when(service.completeConnection("code", "state", null, null)).thenReturn(2);
-        when(sync.sync(any(), any())).thenReturn(new com.mipisto.dto.SyncResultDto(57, java.util.List.of()));
+        when(sync.sync(SyncReason.AFTER_CONNECT)).thenReturn(new com.mipisto.dto.SyncResultDto(57, java.util.List.of()));
         assertThat(controller(service).callback("code", "state", null, null))
                 .isEqualTo("redirect:/bank?connected=2&imported=57");
     }
