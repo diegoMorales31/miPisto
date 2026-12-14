@@ -1,4 +1,4 @@
-# myXpends development log
+# MiPisto development log
 
 Covers the work from 10 to 13 December 2026: the features that were added, the errors found along the way, and how each was corrected.
 

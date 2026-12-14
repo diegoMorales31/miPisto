@@ -8,10 +8,10 @@
 		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.myxpends</groupId>
-	<artifactId>myxpends</artifactId>
+	<groupId>com.mipisto</groupId>
+	<artifactId>mipisto</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>myXpends</name>
+	<name>MiPisto</name>
 	<description>Personal monthly spending tracker</description>
 	<url/>
 	<licenses>

@@ -53,7 +53,7 @@ export function TransactionsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Transactions"
-        description="Change a category and myXpends remembers it for similar transactions."
+        description="Change a category and MiPisto remembers it for similar transactions."
         actions={<><MonthSwitcher /><SyncButton /></>}
       />
 

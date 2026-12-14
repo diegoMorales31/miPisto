@@ -1,6 +1,6 @@
 spring:
   application:
-    name: myxpends
+    name: mipisto
   profiles:
     # "dev" enables the demo transaction source. Run with another profile to disable it.
     default: dev

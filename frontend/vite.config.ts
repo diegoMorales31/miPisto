@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 // Spring Boot runs on https://localhost:8443. In development the Vite server (http://localhost:5173)
 // forwards API calls and the sign-in pages to it, so the browser sees one origin and the session
 // cookie and CSRF cookie work as in production.
-const backend = process.env.MYXPENDS_BACKEND ?? 'https://localhost:8443'
+const backend = process.env.MIPISTO_BACKEND ?? 'https://localhost:8443'
 const toBackend = { target: backend, changeOrigin: false, secure: false }
 
 export default defineConfig({

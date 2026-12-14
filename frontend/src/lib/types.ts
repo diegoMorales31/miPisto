@@ -1,4 +1,4 @@
-/** Shapes returned by the Spring Boot API (see com.myxpends.dto). Amounts arrive as JSON numbers. */
+/** Shapes returned by the Spring Boot API (see com.mipisto.dto). Amounts arrive as JSON numbers. */
 
 export type YearMonth = string // "2026-11"
 

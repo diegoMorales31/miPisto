@@ -90,7 +90,7 @@ export function BankPage() {
     <div className="flex max-w-3xl flex-col gap-6">
       <PageHeader
         title="Bank"
-        description="myXpends reads your accounts through Enable Banking, a licensed provider. It never sees your bank password."
+        description="MiPisto reads your accounts through Enable Banking, a licensed provider. It never sees your bank password."
       />
 
       {overview.isPending ? (

@@ -1,4 +1,4 @@
-# myXpends
+# MiPisto
 
 Personal monthly spending tracker: imports bank transactions, sorts them into categories
 (Food, Groceries, Subscriptions, Services, Entertainment, …) and shows where the money goes.
@@ -32,7 +32,7 @@ Stop it with `docker compose stop`; wipe everything with `docker compose down -v
 
 ## Sign-in
 
-myXpends holds real bank data, so every page needs a signed-in user, and the server only accepts
+MiPisto holds real bank data, so every page needs a signed-in user, and the server only accepts
 connections from this computer (`server.address: 127.0.0.1`).
 
 - **First start:** every page leads to **Create your account**. Pick a username and a password
@@ -48,7 +48,7 @@ connections from this computer (`server.address: 127.0.0.1`).
 
 ## Bank connection (Enable Banking)
 
-Bank data comes from [Enable Banking](https://enablebanking.com), a licensed PSD2 provider; myXpends
+Bank data comes from [Enable Banking](https://enablebanking.com), a licensed PSD2 provider; MiPisto
 never sees your bank password. One-time setup:
 
 1. In the Enable Banking Control Panel create an application (Sandbox first) with redirect URL
@@ -64,7 +64,7 @@ never sees your bank password. One-time setup:
    and loaded automatically; it activates the `bank` profile (no demo data).
 4. Run the app, open https://localhost:8443/bank, pick your bank, **Connect**, log in at the bank.
    The last 90 days are imported right away; afterwards a daily sync runs at 07:00
-   (`myxpends.sync.cron`) and the **Sync** button fetches on demand.
+   (`mipisto.sync.cron`) and the **Sync** button fetches on demand.
 
 Access lasts up to 180 days; the bank page shows the days left and lets you reconnect.
 For your real bank, activate the application in **Production** (restricted mode, linking your own

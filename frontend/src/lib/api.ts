@@ -1,5 +1,5 @@
 /**
- * Small fetch wrapper for the myXpends API.
+ * Small fetch wrapper for the MiPisto API.
  * - Sends the session cookie (same origin) and echoes Spring Security's XSRF-TOKEN cookie in X-XSRF-TOKEN.
  * - A 401 means the session ended: go to the sign-in page.
  * - Errors carry the server's problem-detail message, which is written for people.
