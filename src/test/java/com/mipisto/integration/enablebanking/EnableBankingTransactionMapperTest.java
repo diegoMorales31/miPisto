@@ -66,4 +66,67 @@ class EnableBankingTransactionMapperTest {
         assertThat(again).extracting(ImportedTransaction::externalId)
                 .containsExactlyElementsOf(first.stream().map(ImportedTransaction::externalId).toList());
     }
+
+    private static ApiTransaction withIds(String entryReference, String transactionId, String amount,
+                                          String indicator, String description) {
+        return new ApiTransaction(entryReference, transactionId, new Amount(amount, "EUR"), indicator, "BOOK", DAY,
+                null, null, null, null, List.of(description), null, null);
+    }
+
+    private static String id(ApiTransaction t) {
+        return EnableBankingTransactionMapper.map("acc", List.of(t)).getFirst().externalId();
+    }
+
+    @Test
+    void aPositionalReferenceIsIgnoredSoAMovementKeepsItsIdWhenTheBankAddsOneLater() {
+        // 13 Dec: sent without a reference. 17 Dec: sent again with "2026-12-14.0" and re-spaced text.
+        String before = id(withIds(null, null, "460.00", "CRDT", "INGRESO EN CAJERO AUTOMATICO"));
+        String after = id(withIds("2026-12-14.0", null, "460.00", "CRDT", "INGRESO  EN CAJERO AUTOMATICO"));
+
+        assertThat(after).isEqualTo(before).contains(":fp:");
+    }
+
+    @Test
+    void aMovementKeepsItsIdWhenTheBankShiftsItsPositionInTheDay() {
+        var coffee = withIds("2026-11-03.0", null, "1.50", "DBIT", "CAFE PLAZA");
+        var coffeeShifted = withIds("2026-11-03.1", null, "1.50", "DBIT", "CAFE PLAZA");
+        var bread = withIds("2026-11-03.0", null, "2.00", "DBIT", "PANADERIA");
+
+        String first = EnableBankingTransactionMapper.map("acc", List.of(coffee)).getFirst().externalId();
+        var later = EnableBankingTransactionMapper.map("acc", List.of(bread, coffeeShifted));
+
+        assertThat(later.get(1).externalId()).isEqualTo(first);
+        assertThat(later.get(0).externalId()).isNotEqualTo(first);
+    }
+
+    @Test
+    void spacingAndCaseOfTheDescriptionDoNotChangeTheIdButTheTextIsStoredAsSent() {
+        var plain = withIds(null, null, "6.10", "DBIT", "Pago movil EN EL CRUCE");
+        var spaced = withIds(null, null, "6.10", "DBIT", "  PAGO  MOVIL en el   CRUCE ");
+
+        assertThat(id(spaced)).isEqualTo(id(plain));
+        assertThat(EnableBankingTransactionMapper.map("acc", List.of(spaced)).getFirst().description())
+                .isEqualTo("PAGO  MOVIL en el   CRUCE");
+    }
+
+    @Test
+    void theAmountsScaleDoesNotChangeTheId() {
+        assertThat(id(withIds(null, null, "460", "CRDT", "INGRESO")))
+                .isEqualTo(id(withIds(null, null, "460.00", "CRDT", "INGRESO")));
+    }
+
+    @Test
+    void aRealBankIdIsUsedPreferringTheTransactionId() {
+        assertThat(id(withIds("2026-11-03.0", "TX-9F2A", "1.00", "DBIT", "X"))).isEqualTo("acc:TX-9F2A");
+        assertThat(id(withIds("REF-77", null, "1.00", "DBIT", "X"))).isEqualTo("acc:REF-77");
+        assertThat(id(withIds("REF-77", "TX-9F2A", "1.00", "DBIT", "X"))).isEqualTo("acc:TX-9F2A");
+    }
+
+    @Test
+    void storedIdsThatArePositionalOrContentBasedAreRecognisedAndRealOnesAreNot() {
+        assertThat(EnableBankingTransactionMapper.isContentOrPositionalId("acc:2026-12-14.2")).isTrue();
+        assertThat(EnableBankingTransactionMapper.isContentOrPositionalId("acc:fp:abc#1")).isTrue();
+        assertThat(EnableBankingTransactionMapper.isContentOrPositionalId("acc:TX-9F2A")).isFalse();
+        assertThat(EnableBankingTransactionMapper.isContentOrPositionalId("demo-17")).isFalse();
+    }
 }
