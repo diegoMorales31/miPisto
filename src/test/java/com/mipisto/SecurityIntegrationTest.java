@@ -29,6 +29,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityIntegrationTest {
 
     private static final String PASSWORD = "a long test password";
+    private static final String[] APP_ICON_FILES = {
+            "/favicon.svg", "/manifest.webmanifest", "/icons/apple-touch-icon.png", "/icons/icon-192.png",
+            "/icons/icon-512.png", "/icons/icon-maskable-512.png"};
 
     @Autowired
     private MockMvc mvc;
@@ -39,6 +42,9 @@ class SecurityIntegrationTest {
         mvc.perform(get("/transactions")).andExpect(redirectedUrl("/setup"));
         mvc.perform(get("/login")).andExpect(redirectedUrl("/setup"));
         mvc.perform(get("/api/transactions")).andExpect(status().isUnauthorized());
+        for (String file : APP_ICON_FILES) {
+            mvc.perform(get(file)).andExpect(status().is(org.hamcrest.Matchers.not(302)));
+        }
         mvc.perform(get("/setup")).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Create your account")));
     }
@@ -74,7 +80,11 @@ class SecurityIntegrationTest {
         mvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
         mvc.perform(get("/login")).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Welcome")));
-        mvc.perform(get("/favicon.svg")).andExpect(unauthenticated()).andExpect(status().is(org.hamcrest.Matchers.not(302)));
+        // The browser fetches these without cookies to add the app to the home screen.
+        for (String file : APP_ICON_FILES) {
+            mvc.perform(get(file)).andExpect(unauthenticated()).andExpect(status().is(org.hamcrest.Matchers.not(302)));
+        }
+        mvc.perform(get("/icons/../api/categories")).andExpect(status().is(org.hamcrest.Matchers.not(200)));
     }
 
     @Test

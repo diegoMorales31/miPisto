@@ -33,7 +33,9 @@ public class SecurityConfig {
                                                    PersistentTokenRepository rememberMeTokens) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login", "/setup", "/error", "/favicon.svg").permitAll()
+                        .requestMatchers("/login", "/setup", "/error").permitAll()
+                        // Fetched by the browser without cookies to add the app to the home screen; no data in them.
+                        .requestMatchers("/favicon.svg", "/manifest.webmanifest", "/icons/**").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")

@@ -32,7 +32,7 @@ public class SetupRedirectFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "No account yet: open /setup");
             return;
         }
-        if (!hasUser && !setupPage && !path.equals("/error") && !path.equals("/favicon.svg")) {
+        if (!hasUser && !setupPage && !path.equals("/error") && !isAppIcon(path)) {
             response.sendRedirect(request.getContextPath() + "/setup");
             return;
         }
@@ -41,5 +41,10 @@ public class SetupRedirectFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    /** The icon and the web app manifest, which the browser fetches on its own (no cookies). */
+    private static boolean isAppIcon(String path) {
+        return path.equals("/favicon.svg") || path.equals("/manifest.webmanifest") || path.startsWith("/icons/");
     }
 }
