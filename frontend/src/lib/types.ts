@@ -129,3 +129,52 @@ export interface SyncResult {
   /** True when opening the app did not ask the bank because a sync ran moments ago. */
   skipped: boolean
 }
+
+/** OK below 80 %, WARNING from 80 % up to the plan, OVER past it; NO_BUDGET without a plan. */
+export type BudgetStatus = 'OK' | 'WARNING' | 'OVER' | 'NO_BUDGET'
+
+export interface CategoryBudget {
+  categoryId: number
+  name: string
+  color: string
+  /** Expected spending besides fixed expenses; null when not set. */
+  limit: number | null
+  fixed: number
+  /** fixed + limit; null when neither is set. */
+  planned: number | null
+  spent: number
+  averageSpent: number
+  percent: number | null
+  status: BudgetStatus
+}
+
+export interface FixedExpense {
+  id: number
+  name: string
+  amount: number
+  categoryId: number | null
+  categoryName: string | null
+  categoryColor: string | null
+  dayOfMonth: number | null
+}
+
+export interface FixedExpenseInput {
+  name: string
+  amount: number
+  categoryId: number | null
+  dayOfMonth: number | null
+}
+
+export interface Budget {
+  month: YearMonth
+  expectedIncome: number | null
+  suggestedIncome: number
+  fixedTotal: number
+  limitsTotal: number
+  planned: number
+  /** expectedIncome − planned; null without an expected income. */
+  unassigned: number | null
+  spent: number
+  categories: CategoryBudget[]
+  fixedExpenses: FixedExpense[]
+}

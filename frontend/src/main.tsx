@@ -11,6 +11,7 @@ import { AccountPage } from '@/pages/account'
 import { BankPage } from '@/pages/bank'
 import { NotFoundPage } from '@/pages/not-found'
 import { OverviewPage } from '@/pages/overview'
+import { BudgetPage } from '@/pages/budget'
 import { PlansPage } from '@/pages/plans'
 import { TransactionsPage } from '@/pages/transactions'
 import './index.css'
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <OverviewPage /> },
       { path: 'transactions', element: <TransactionsPage /> },
+      { path: 'budget', element: <BudgetPage /> },
       { path: 'plans', element: <PlansPage /> },
       { path: 'bank', element: <BankPage /> },
       { path: 'account', element: <AccountPage /> },

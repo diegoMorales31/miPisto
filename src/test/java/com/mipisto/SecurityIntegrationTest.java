@@ -94,7 +94,7 @@ class SecurityIntegrationTest {
         var session = mvc.perform(formLogin("/login").user("owner").password(PASSWORD))
                 .andReturn().getRequest().getSession();
         // Every React page is served by the same index.html (built from frontend/).
-        for (String page : new String[] {"/", "/transactions", "/plans", "/bank", "/account"}) {
+        for (String page : new String[] {"/", "/transactions", "/budget", "/plans", "/bank", "/account"}) {
             mvc.perform(get(page).session((org.springframework.mock.web.MockHttpSession) session))
                     .andExpect(status().isOk())
                     .andExpect(forwardedUrl("/index.html"));

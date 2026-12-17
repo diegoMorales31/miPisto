@@ -53,6 +53,12 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    /** A broken budget rule (e.g. a limit on a category that is not spending); the message is meant for the user. */
+    @ExceptionHandler(BudgetException.class)
+    public ProblemDetail handleBudget(BudgetException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
     @ExceptionHandler(BankNotConfiguredException.class)
     public ProblemDetail handleBankNotConfigured(BankNotConfiguredException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());

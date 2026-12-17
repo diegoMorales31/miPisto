@@ -9,7 +9,10 @@ import type {
   Bank,
   BankConnection,
   BankOverview,
+  Budget,
   Category,
+  FixedExpense,
+  FixedExpenseInput,
   MonthSummary,
   MonthTransactions,
   Plan,
@@ -205,5 +208,52 @@ export function useDeletePlan() {
       client.invalidateQueries({ queryKey: ['plans'] })
     },
     onError: (e: Error) => toast.error('Could not delete the plan', { description: e.message }),
+  })
+}
+
+/** "My budget" against a month. Every budget change refreshes all months, since the budget is the same each month. */
+export const useBudget = (month: YearMonth) =>
+  useQuery({ queryKey: ['budget', month], queryFn: () => api.get<Budget>(`/api/budget?month=${month}`) })
+
+/** null clears the expected income. */
+export function useSetExpectedIncome() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (amount: number | null) => api.put<void>('/api/budget/income', { amount }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['budget'] }),
+  })
+}
+
+/** null removes the category's limit. */
+export function useSetCategoryLimit() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ categoryId, amount }: { categoryId: number; amount: number | null }) =>
+      api.put<void>(`/api/budget/categories/${categoryId}`, { amount }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['budget'] }),
+  })
+}
+
+/** Creates a fixed expense, or updates it when an id is given. */
+export function useSaveFixedExpense() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: number; input: FixedExpenseInput }) =>
+      id === undefined
+        ? api.post<FixedExpense>('/api/budget/fixed-expenses', input)
+        : api.put<FixedExpense>(`/api/budget/fixed-expenses/${id}`, input),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['budget'] }),
+  })
+}
+
+export function useDeleteFixedExpense() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (expense: FixedExpense) => api.delete(`/api/budget/fixed-expenses/${expense.id}`),
+    onSuccess: (_, expense) => {
+      toast.success(`"${expense.name}" removed from your fixed expenses`)
+      client.invalidateQueries({ queryKey: ['budget'] })
+    },
+    onError: (e: Error) => toast.error('Could not remove the fixed expense', { description: e.message }),
   })
 }

@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, LandmarkIcon, LayoutDashboardIcon, LogOutIcon, PiggyBankIcon, UserIcon } from 'lucide-react'
+import { ArrowLeftRightIcon, LandmarkIcon, LayoutDashboardIcon, LogOutIcon, PiggyBankIcon, UserIcon, WalletIcon } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { MobileTabBar, type TabItem } from './mobile-tab-bar'
 const NAV: TabItem[] = [
   { to: '/', label: 'Overview', icon: LayoutDashboardIcon, end: true },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRightIcon, end: false },
+  { to: '/budget', label: 'My budget', icon: WalletIcon, end: false },
   { to: '/plans', label: 'My plans', icon: PiggyBankIcon, end: false },
   { to: '/bank', label: 'Bank', icon: LandmarkIcon, end: false },
   { to: '/account', label: 'Account', icon: UserIcon, end: false },
@@ -25,7 +26,7 @@ function Logo() {
   )
 }
 
-/** Keeps ?month= when moving between Overview and Transactions. */
+/** Keeps ?month= when moving between Overview, Transactions and My budget. */
 function useMonthQuery() {
   const month = new URLSearchParams(useLocation().search).get('month')
   return month ? `?month=${month}` : ''
@@ -35,7 +36,7 @@ export function AppShell() {
   useSyncOnOpen()
   const me = useMe()
   const monthQuery = useMonthQuery()
-  const withMonth = (to: string) => (to === '/' || to === '/transactions' ? to + monthQuery : to)
+  const withMonth = (to: string) => (to === '/' || to === '/transactions' || to === '/budget' ? to + monthQuery : to)
 
   return (
     <div className="min-h-svh md:grid md:grid-cols-[15rem_1fr]">

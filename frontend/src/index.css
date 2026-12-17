@@ -23,6 +23,7 @@
     --color-chart-1: var(--chart-1);
     --color-ring: var(--ring);
     --color-positive: var(--positive);
+    --color-warning: var(--warning);
     --color-negative: var(--negative);
     --color-link: var(--link);
     --color-hero-foreground: var(--hero-foreground);
@@ -87,6 +88,7 @@
     --input: rgb(23 23 23 / 14%);
     --ring: #7f9530;
     --positive: #16a34a;
+    --warning: #b45309;
     --negative: #dc2626;
     --link: #525252;
     /* The one accent: fill (with dark text on it) and a darker ink for text on light surfaces */
@@ -143,6 +145,7 @@
     --input: rgb(237 237 237 / 14%);
     --ring: #d4e78a;
     --positive: #4cc38a;
+    --warning: #f0b45a;
     --negative: #e5484d;
     --link: #a1a1a6;
     --brand: #d4e78a;
