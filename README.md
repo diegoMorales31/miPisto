@@ -45,10 +45,21 @@ over my private [Tailscale](https://tailscale.com) network.
   and the database listen on localhost only, and the bank password is never seen (PSD2 consent
   flow through a licensed provider).
 - **Reliable data**: PostgreSQL with versioned Flyway migrations keeps the schema reproducible;
-  tests run on in-memory H2 without Docker.
+  tests run on in-memory H2, and the bank import also on real PostgreSQL when Docker is running.
 - **Fast, modern UI**: Vite for instant reloads, TanStack Query for caching and background
   refetching, shadcn/ui + Tailwind for consistent components, Chart.js for the reports.
 - **Private remote access without exposing anything**: Tailscale gives encrypted access from my
   phone and laptop with no open ports, port forwarding or public domain.
 - **Clear code structure**: layered Spring architecture (entity / repository / service /
-  controller), easy to extend with new features or transaction sources.
+  controller), easy to extend with new features or transaction sources
+
+## Backup and restore
+
+- **Back up:** `scripts/backup.sh` saves the database to `~/.myxpends/backups`, readable only by you, and keeps the
+  newest 30. It can run while the app is open; the database container must be running.
+- **Daily:** on this Mac, `~/Library/LaunchAgents/com.mipisto.backup.plist` runs it at 13:00, or when the Mac wakes up.
+  Docker must be running. Results are in `~/.myxpends/backup.log`. To stop it:
+  `launchctl bootout gui/$(id -u)/com.mipisto.backup`.
+- **Restore:** stop the app, then run `scripts/restore.sh <backup file>`. It asks for confirmation, backs up the current
+  data first, and replaces everything or nothing.
+- These backups are on the same disk as the database. Copy them somewhere else too, to survive losing the laptop.
