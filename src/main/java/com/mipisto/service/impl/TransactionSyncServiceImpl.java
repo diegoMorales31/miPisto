@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -23,14 +24,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Three callers can start a sync at any moment: the Sync button, the daily schedule and the bank login
  * callback. They run one at a time (a later one waits, then finds the transactions already stored), and
  * no database transaction stays open while a bank is being asked: each source is fetched first, then its
- * new transactions are stored in one short transaction of their own.
+ * transactions are stored in one short transaction per account.
  */
 @Service
 public class TransactionSyncServiceImpl implements TransactionSyncService {
@@ -116,12 +119,12 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
 
     private SyncResultDto syncAllSources(LocalDate from, LocalDate to, PsuContext psu) {
         int imported = 0;
-        List<String> problems = new ArrayList<>();
+        // One line per problem, even when transactions and balance fail for the same reason.
+        Set<String> problems = new LinkedHashSet<>();
         for (TransactionSource source : sources) {
-            List<ImportedTransaction> fetched;
+            SourceResult result;
             try {
-                SourceResult result = source.fetchTransactions(from, to, psu);
-                fetched = result.transactions();
+                result = source.fetchTransactions(from, to, psu);
                 problems.addAll(result.problems());
             } catch (RuntimeException e) {
                 // One failing source must not block the others; say so instead of reporting "up to date".
@@ -129,24 +132,70 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
                 problems.add("Could not read transactions from " + source.name() + ". Try again later.");
                 continue;
             }
-            try {
-                Integer stored = transactions.execute(status -> store(source.name(), fetched));
-                imported += stored == null ? 0 : stored;
-                log.info("Source '{}': {} fetched, {} new", source.name(), fetched.size(), stored);
-            } catch (RuntimeException e) {
-                // This source's batch is rolled back as a whole; the others keep what they stored.
-                log.error("Could not save transactions from source '{}'", source.name(), e);
-                problems.add("Could not save transactions from " + source.name() + ". Try again later.");
+            for (SourceResult.Batch batch : result.batches()) {
+                String label = batch.label() != null ? batch.label() : source.name();
+                try {
+                    Stored stored = store(source, batch, to);
+                    imported += stored.imported();
+                    if (stored.refused() > 0) {
+                        problems.add(label + ": " + SourceResult.skippedMessage(stored.refused()));
+                    }
+                    log.info("{}: {} fetched, {} new", label, batch.transactions().size(), stored.imported());
+                } catch (RuntimeException e) {
+                    // The other accounts keep what they stored; this one is read again by the next sync.
+                    log.error("Could not save transactions from {}", label, e);
+                    problems.add("Could not save transactions from " + label + ". Try again later.");
+                }
             }
         }
-        balanceService.refreshBalances(psu);
+        try {
+            problems.addAll(balanceService.refreshBalances(psu));
+        } catch (RuntimeException e) {
+            log.error("Could not store the balances", e);
+            problems.add("Could not update the balance. Try again later.");
+        }
         lastFinished = clock.instant();
         log.info("Sync {} → {} ({}): {} new transactions, {} problem(s)", from, to,
                 psu != null ? "user present" : "background", imported, problems.size());
         return new SyncResultDto(imported, List.copyOf(problems));
     }
 
-    /** Runs inside the per-source transaction. */
+    private record Stored(int imported, int refused) {
+    }
+
+    /**
+     * Stores an account's transactions in one database transaction. When the database refuses the data of
+     * one of them, stores them one by one instead, so only the bad ones are left out. Any other failure
+     * (the database is down) is thrown, and the account does not count as synced.
+     */
+    private Stored store(TransactionSource source, SourceResult.Batch batch, LocalDate to) {
+        try {
+            Integer imported = transactions.execute(status -> {
+                int count = store(source.name(), batch.transactions());
+                source.stored(batch, to);
+                return count;
+            });
+            return new Stored(imported == null ? 0 : imported, 0);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("The database refused a transaction from '{}'; storing them one by one", source.name());
+        }
+        int imported = 0;
+        int refused = 0;
+        for (ImportedTransaction t : batch.transactions()) {
+            try {
+                Integer count = transactions.execute(status -> store(source.name(), List.of(t)));
+                imported += count == null ? 0 : count;
+            } catch (DataIntegrityViolationException e) {
+                refused++;
+                log.error("Skipped a transaction of {} from '{}' the database refused: {}",
+                        t.bookingDate(), source.name(), e.getMostSpecificCause().getMessage());
+            }
+        }
+        transactions.executeWithoutResult(status -> source.stored(batch, to));
+        return new Stored(imported, refused);
+    }
+
+    /** Runs inside a database transaction. */
     private int store(String sourceName, List<ImportedTransaction> fetched) {
         int stored = 0;
         for (ImportedTransaction t : fetched) {

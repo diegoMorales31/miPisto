@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /** An account reachable through a {@link BankConnection}. */
 @Entity
@@ -52,6 +53,10 @@ public class BankAccount {
 
     @Column(name = "balance_updated_at")
     private Instant balanceUpdatedAt;
+
+    /** Last day up to which transactions were read and stored; null until the first sync. */
+    @Column(name = "last_synced_on")
+    private LocalDate lastSyncedOn;
 
     protected BankAccount() {
     }
@@ -108,6 +113,15 @@ public class BankAccount {
 
     public String getBalanceCurrency() {
         return balanceCurrency;
+    }
+
+    public LocalDate getLastSyncedOn() {
+        return lastSyncedOn;
+    }
+
+    /** After a reconnect: the next sync goes on from where the same account was left. */
+    public void continueFrom(LocalDate lastSyncedOn) {
+        this.lastSyncedOn = lastSyncedOn;
     }
 
     public Instant getBalanceUpdatedAt() {

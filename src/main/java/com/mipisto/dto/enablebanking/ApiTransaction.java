@@ -2,6 +2,7 @@ package com.mipisto.dto.enablebanking;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -16,9 +17,9 @@ public record ApiTransaction(
         @JsonProperty("credit_debit_indicator") String creditDebitIndicator,
         /** "BOOK" = booked; others (PDNG, HOLD, …) are not final. */
         String status,
-        @JsonProperty("booking_date") LocalDate bookingDate,
-        @JsonProperty("value_date") LocalDate valueDate,
-        @JsonProperty("transaction_date") LocalDate transactionDate,
+        @JsonProperty("booking_date") @JsonDeserialize(using = LenientDateDeserializer.class) LocalDate bookingDate,
+        @JsonProperty("value_date") @JsonDeserialize(using = LenientDateDeserializer.class) LocalDate valueDate,
+        @JsonProperty("transaction_date") @JsonDeserialize(using = LenientDateDeserializer.class) LocalDate transactionDate,
         Party creditor,
         Party debtor,
         @JsonProperty("remittance_information") List<String> remittanceInformation,

@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -28,6 +29,11 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
@@ -49,13 +55,16 @@ public class BankConnectionServiceImpl implements BankConnectionService {
     private final EnableBankingClient client;
     private final EnableBankingProperties properties;
     private final BankConnectionRepository connectionRepository;
+    private final TransactionOperations transactions;
     private final Clock clock;
 
     public BankConnectionServiceImpl(EnableBankingClient client, EnableBankingProperties properties,
-                                     BankConnectionRepository connectionRepository, Clock clock) {
+                                     BankConnectionRepository connectionRepository, TransactionOperations transactions,
+                                     Clock clock) {
         this.client = client;
         this.properties = properties;
         this.connectionRepository = connectionRepository;
+        this.transactions = transactions;
         this.clock = clock;
     }
 
@@ -67,8 +76,8 @@ public class BankConnectionServiceImpl implements BankConnectionService {
                 .toList();
     }
 
+    /** The bank is asked with no database transaction open: it can take seconds to answer. */
     @Override
-    @Transactional
     public String startConnection(String bankName) {
         AspspDto bank = availableBanks().stream()
                 .filter(b -> b.name().equals(bankName))
@@ -96,15 +105,12 @@ public class BankConnectionServiceImpl implements BankConnectionService {
         return response.url();
     }
 
+    /** Bank calls run between two short transactions, never inside one. */
     @Override
-    @Transactional(noRollbackFor = BankConnectionException.class)
     public int completeConnection(String code, String state, String error, String errorDescription) {
-        BankConnection connection = state == null ? null : connectionRepository.findByState(state).orElse(null);
-        if (connection == null || connection.getStatus() != ConnectionStatus.PENDING) {
-            throw new BankConnectionException("This bank login is not valid any more. Please start again.");
-        }
+        pendingLogin(state);
         if (error != null || code == null || code.isBlank()) {
-            connection.fail();
+            markFailed(state);
             throw new BankConnectionException("The bank login was not completed: "
                     + (errorDescription != null ? errorDescription : error != null ? error : "no authorization code"));
         }
@@ -113,37 +119,89 @@ public class BankConnectionServiceImpl implements BankConnectionService {
         try {
             session = client.createSession(code);
         } catch (BankConnectionException e) {
-            connection.fail();
+            markFailed(state);
             throw e;
         }
 
         List<SessionResponse.Account> accounts = session.accounts() == null ? List.of() : session.accounts();
-        Instant validUntil = parseValidUntil(session);
-        log.info("Bank login {} ({}): {} account(s) shared, access until {}",
-                connection.getAspspName(), connection.getAspspCountry(), accounts.size(), validUntil);
         // Checked before anything is replaced: an empty login must never switch off a working one.
         if (accounts.isEmpty()) {
-            connection.fail();
+            String bank = markFailed(state);
             closeSession(session.sessionId());
-            throw new BankConnectionException(connection.getAspspName()
+            throw new BankConnectionException(bank
                     + " did not share any account. Connect again and select the account(s) MiPisto should read.");
         }
 
+        List<String> replacedSessions;
+        try {
+            replacedSessions = transactions.execute(status -> activate(state, session, accounts));
+        } catch (RuntimeException e) {
+            closeSession(session.sessionId());
+            if (e instanceof BankConnectionException) {
+                throw e;
+            }
+            throw new BankConnectionException("The bank login could not be saved. Please start again.", e);
+        }
+        // Only once the new login is stored: the old ones would otherwise stay authorised until they expire.
+        if (replacedSessions != null) {
+            replacedSessions.forEach(this::closeSession);
+        }
+        return accounts.size();
+    }
+
+    private BankConnection pendingLogin(String state) {
+        return (state == null ? Optional.<BankConnection>empty() : connectionRepository.findByState(state))
+                .filter(c -> c.getStatus() == ConnectionStatus.PENDING)
+                .orElseThrow(() -> new BankConnectionException("This bank login is not valid any more. Please start again."));
+    }
+
+    /** @return the bank's name */
+    private String markFailed(String state) {
+        return transactions.execute(status -> {
+            BankConnection connection = pendingLogin(state);
+            connection.fail();
+            return connection.getAspspName();
+        });
+    }
+
+    /**
+     * Makes the pending login the bank's current one. Runs inside a transaction.
+     *
+     * @return the sessions of the working logins it replaces, to be closed at the bank
+     */
+    private List<String> activate(String state, SessionResponse session, List<SessionResponse.Account> accounts) {
+        BankConnection connection = pendingLogin(state);
+        List<String> replacedSessions = new ArrayList<>();
+        Map<String, LocalDate> lastSynced = new HashMap<>();
         // A new login replaces the previous one for the same bank, whether it was still active or had expired.
         for (BankConnection old : connectionRepository.findByStatusInAndAspspNameAndAspspCountry(
                 SHOWN_STATUSES, connection.getAspspName(), connection.getAspspCountry())) {
+            if (old.getStatus() == ConnectionStatus.ACTIVE) {
+                replacedSessions.add(old.getSessionId());
+            }
+            for (BankAccount account : old.getAccounts()) {
+                if (account.getIdentificationHash() != null && account.getLastSyncedOn() != null) {
+                    lastSynced.merge(account.getIdentificationHash(), account.getLastSyncedOn(),
+                            (a, b) -> a.isAfter(b) ? a : b);
+                }
+            }
             old.replace();
         }
+        Instant validUntil = parseValidUntil(session);
+        log.info("Bank login {} ({}): {} account(s) shared, access until {}",
+                connection.getAspspName(), connection.getAspspCountry(), accounts.size(), validUntil);
         connection.activate(session.sessionId(), validUntil, clock.instant());
-        for (SessionResponse.Account account : accounts) {
-            connection.addAccount(new BankAccount(
-                    account.uid(),
-                    account.identificationHash(),
-                    maskIban(account.accountId() == null ? null : account.accountId().iban()),
-                    account.name(),
-                    account.currency()));
+        for (SessionResponse.Account shared : accounts) {
+            BankAccount account = new BankAccount(
+                    shared.uid(),
+                    shared.identificationHash(),
+                    maskIban(shared.accountId() == null ? null : shared.accountId().iban()),
+                    shared.name(),
+                    shared.currency());
+            account.continueFrom(lastSynced.get(shared.identificationHash()));
+            connection.addAccount(account);
         }
-        return accounts.size();
+        return replacedSessions;
     }
 
     /** No transaction around the bank call: the status is written by one direct update afterwards. */

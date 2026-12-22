@@ -24,11 +24,19 @@ public final class EnableBankingTransactionMapper {
 
     private static final int MAX_DESCRIPTION = 500;
     private static final int MAX_MERCHANT = 255;
+    private static final int MAX_EXTERNAL_ID = 255;
     /** A reference that is only "date.position" (e.g. 2026-12-14.0) shifts when the bank reorders a day. */
     private static final Pattern POSITIONAL_REFERENCE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\.\\d+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private EnableBankingTransactionMapper() {
+    }
+
+    /**
+     * @param transactions the ones that could be read
+     * @param unreadable   how many booked ones were left out: no valid date or amount, or no direction
+     */
+    public record Mapped(List<ImportedTransaction> transactions, int unreadable) {
     }
 
     /**
@@ -40,30 +48,29 @@ public final class EnableBankingTransactionMapper {
      * (spacing and case ignored), plus #1, #2… for identical movements on the same day. That ID does not
      * change when the bank adds a reference later, reorders a day or re-spaces a description.
      */
-    public static List<ImportedTransaction> map(String accountKey, List<ApiTransaction> transactions) {
+    public static Mapped map(String accountKey, List<ApiTransaction> transactions) {
         List<ImportedTransaction> result = new ArrayList<>();
+        int unreadable = 0;
         Map<String, Integer> seenContent = new HashMap<>();
         for (ApiTransaction t : transactions) {
             if (t.status() != null && !"BOOK".equals(t.status())) {
                 continue;
             }
             LocalDate date = firstNonNull(t.bookingDate(), t.valueDate(), t.transactionDate());
-            if (date == null || t.transactionAmount() == null || t.transactionAmount().amount() == null) {
+            BigDecimal amount = signedAmount(t);
+            if (date == null || amount == null) {
+                unreadable++;
                 continue;
             }
-            boolean debit = "DBIT".equals(t.creditDebitIndicator());
-            BigDecimal amount = new BigDecimal(t.transactionAmount().amount()).abs();
-            if (debit) {
-                amount = amount.negate();
-            }
-            String merchant = name(debit ? t.creditor() : t.debtor());
+            boolean debit = amount.signum() < 0 || "DBIT".equals(t.creditDebitIndicator());
+            String merchant = clean(name(debit ? t.creditor() : t.debtor()));
             String description = description(t, merchant);
 
-            String text = truncate(description, MAX_DESCRIPTION);
-            String bankRef = stableReference(t.transactionId(), t.entryReference());
+            String text = truncate(clean(description), MAX_DESCRIPTION);
+            String bankRef = stableReference(clean(t.transactionId()), clean(t.entryReference()));
             String externalId;
             if (bankRef != null) {
-                externalId = accountKey + ":" + bankRef;
+                externalId = referenceId(accountKey, bankRef);
             } else {
                 // Identical movements on the same day get #1, #2… in the order the bank lists them.
                 String key = contentKey(accountKey, date, amount, text);
@@ -74,7 +81,39 @@ public final class EnableBankingTransactionMapper {
             result.add(new ImportedTransaction(externalId, date, amount, currency,
                     text, truncate(merchant, MAX_MERCHANT)));
         }
-        return result;
+        return new Mapped(result, unreadable);
+    }
+
+    /** Negative for money out; null when the amount is not a number or nothing says which way it went. */
+    private static BigDecimal signedAmount(ApiTransaction t) {
+        if (t.transactionAmount() == null || t.transactionAmount().amount() == null) {
+            return null;
+        }
+        BigDecimal amount;
+        try {
+            amount = new BigDecimal(t.transactionAmount().amount().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if ("DBIT".equals(t.creditDebitIndicator())) {
+            return amount.abs().negate();
+        }
+        if ("CRDT".equals(t.creditDebitIndicator())) {
+            return amount.abs();
+        }
+        // Without an indicator only a minus sign is clear; a plain amount could be either.
+        return amount.signum() < 0 ? amount : null;
+    }
+
+    /** The ID from the bank's own reference, shortened to a hash when it would not fit the column. */
+    private static String referenceId(String accountKey, String bankRef) {
+        String id = accountKey + ":" + bankRef;
+        return id.length() <= MAX_EXTERNAL_ID ? id : accountKey + ":ref:" + sha256(bankRef).substring(0, 32);
+    }
+
+    /** Without null characters, which PostgreSQL cannot store. */
+    private static String clean(String s) {
+        return s == null ? null : s.replace("\u0000", "");
     }
 
     /**

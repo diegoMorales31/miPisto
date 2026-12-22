@@ -1,5 +1,6 @@
 package com.mipisto.controller;
 
+import com.mipisto.dto.SyncResultDto;
 import com.mipisto.exception.BankConnectionException;
 import com.mipisto.exception.BankNotConfiguredException;
 import com.mipisto.integration.PsuContext;
@@ -20,7 +21,7 @@ import java.util.stream.Collectors;
 
 /**
  * End of the Enable Banking login round trip. The bank redirects the browser here (the registered
- * redirect URL); the result is handed to the React Bank page as ?connected=…&imported=… or ?error=….
+ * redirect URL); the result is handed to the React Bank page as ?connected=…&imported=…[&notice=…] or ?error=….
  */
 @Controller
 public class BankConnectionController {
@@ -48,9 +49,12 @@ public class BankConnectionController {
         } else {
             try {
                 int accounts = service.completeConnection(code, state, error, errorDescription);
-                int imported = transactionSyncService.sync(SyncReason.AFTER_CONNECT, PsuContext.from(request)).imported();
+                SyncResultDto sync = transactionSyncService.sync(SyncReason.AFTER_CONNECT, PsuContext.from(request));
                 result.put("connected", accounts);
-                result.put("imported", imported);
+                result.put("imported", sync.imported());
+                if (!sync.problems().isEmpty()) {
+                    result.put("notice", String.join(" ", sync.problems()));
+                }
             } catch (BankConnectionException e) {
                 result.put("error", e.getMessage());
             }

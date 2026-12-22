@@ -7,9 +7,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -36,4 +38,10 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, Long> 
             + "where a.id = :id")
     int updateBalance(@Param("id") Long id, @Param("balance") BigDecimal balance,
                       @Param("currency") String currency, @Param("at") Instant at);
+
+    /** The account's transactions are stored up to {@code day}. */
+    @Modifying
+    @Transactional
+    @Query("update BankAccount a set a.lastSyncedOn = :day where a.id = :id")
+    int markSynced(@Param("id") Long id, @Param("day") LocalDate day);
 }

@@ -99,7 +99,7 @@ export function useSync() {
       client.invalidateQueries()
       if (problems.length > 0) {
         const needsReconnect = problems.some((p) => p.includes('Reconnect'))
-        toast.error(imported > 0 ? `${newTransactions(imported)}, but not everything could be updated` : 'Your bank could not be updated', {
+        toast.error(imported > 0 ? `${newTransactions(imported)}, but not everything could be updated` : 'Not everything could be updated', {
           description: problems.join(' '),
           duration: 10_000,
           action: needsReconnect ? { label: 'Reconnect', onClick: () => navigate('/bank') } : undefined,
@@ -154,6 +154,9 @@ export function useAutoSync() {
           duration: 10_000,
           action: { label: 'Reconnect', onClick: () => navigate('/bank') },
         })
+      } else if (problems.some((p) => p.includes('may be missing'))) {
+        // Said only once by the server, so it must not end up only in the console.
+        toast.warning('Some transactions may be missing', { description: problems.join(' '), duration: 10_000 })
       } else if (problems.length > 0) {
         console.warn('Sync on opening:', problems.join(' '))
       }
