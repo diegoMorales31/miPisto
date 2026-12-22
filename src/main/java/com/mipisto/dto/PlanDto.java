@@ -10,6 +10,7 @@ import java.time.LocalDate;
  * @param remaining     still to set apart, never negative
  * @param daysLeft      days until the due date (negative when overdue); null without a due date
  * @param monthlyNeeded what to set apart per month to make the due date; null when reached, overdue or no date
+ * @param version       sent back when editing, to refuse an outdated form
  */
 public record PlanDto(
         Long id,
@@ -21,7 +22,8 @@ public record PlanDto(
         BigDecimal remaining,
         Long daysLeft,
         BigDecimal monthlyNeeded,
-        PlanStatus status) {
+        PlanStatus status,
+        long version) {
 
     public enum PlanStatus { ACTIVE, OVERDUE, REACHED }
 }

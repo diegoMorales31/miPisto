@@ -32,6 +32,11 @@ public class CategoryRule {
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
+    /** The category of a built-in rule, kept while the user's own choice replaces it; null on learned rules. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "default_category_id")
+    private Category defaultCategory;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private RuleSource source;
@@ -46,6 +51,7 @@ public class CategoryRule {
         this.keyword = keyword;
         this.category = category;
         this.source = source;
+        this.defaultCategory = source == RuleSource.SYSTEM ? category : null;
     }
 
     @PrePersist
@@ -58,6 +64,14 @@ public class CategoryRule {
     public void reassign(Category category, RuleSource source) {
         this.category = category;
         this.source = source;
+    }
+
+    public boolean isBuiltIn() {
+        return defaultCategory != null;
+    }
+
+    public void restoreDefault() {
+        reassign(defaultCategory, RuleSource.SYSTEM);
     }
 
     public Long getId() {

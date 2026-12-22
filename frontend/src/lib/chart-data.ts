@@ -16,8 +16,9 @@ export function categorySlices(categories: CategoryTotal[], maxSlices = 7): Cate
   return [...kept, { ...other, amount: other.amount + folded }]
 }
 
-/** Share of the total as a whole percentage, for the legend. */
-export function percentages(values: number[]): number[] {
+/** Share of the total as a whole percentage; a category with more refunds than spending has no share. */
+export function percentages(amounts: number[]): number[] {
+  const values = amounts.map((v) => Math.max(v, 0))
   const total = values.reduce((a, b) => a + b, 0)
   return values.map((v) => (total === 0 ? 0 : Math.round((v / total) * 100)))
 }

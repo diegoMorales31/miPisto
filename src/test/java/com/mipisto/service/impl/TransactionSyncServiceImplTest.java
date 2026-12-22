@@ -5,6 +5,7 @@ import com.mipisto.dto.ImportedTransaction;
 import com.mipisto.dto.SourceResult;
 import com.mipisto.dto.SyncResultDto;
 import com.mipisto.entity.Category;
+import com.mipisto.entity.CategoryType;
 import com.mipisto.entity.Transaction;
 import com.mipisto.integration.PsuContext;
 import com.mipisto.integration.TransactionSource;
@@ -37,7 +38,7 @@ class TransactionSyncServiceImplTest {
     private final TransactionRepository repository = mock(TransactionRepository.class);
     private final CategorizationService categorization = mock(CategorizationService.class);
     private final BalanceService balanceService = mock(BalanceService.class);
-    private final Category groceries = new Category("Groceries", "#000000", true);
+    private final Category groceries = new Category("Groceries", "#000000", CategoryType.SPENDING);
     private final LocalDate from = LocalDate.of(2026, 11, 1);
     private final LocalDate to = LocalDate.of(2026, 11, 30);
 

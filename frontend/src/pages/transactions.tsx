@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCategories, useTransactions } from '@/hooks/queries'
+import { totalsByCurrency } from '@/lib/categories'
 import { formatDay, formatMoney } from '@/lib/format'
 
 const ALL = 'all'
@@ -43,7 +44,7 @@ export function TransactionsPage() {
   }, [transactions.data, category, search])
 
   const filtered = category !== ALL || search.trim() !== ''
-  const filteredTotal = rows.reduce((sum, t) => sum + t.amount, 0)
+  const filteredTotals = totalsByCurrency(rows)
   const categoryItems = [
     { value: ALL, label: 'All categories' },
     ...(categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name })),
@@ -53,7 +54,7 @@ export function TransactionsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Transactions"
-        description="Change a category and MiPisto remembers it for similar transactions."
+        description="Change a category and MiPisto remembers it for the same shop."
         actions={<><MonthSwitcher /><SyncButton /></>}
       />
 
@@ -90,7 +91,7 @@ export function TransactionsPage() {
         )}
         <span className="text-sm text-muted-foreground sm:ml-auto">
           {rows.length} transaction{rows.length === 1 ? '' : 's'}
-          {filtered && rows.length > 0 && <> · <span className="tabular">{formatMoney(filteredTotal)}</span></>}
+          {filtered && rows.length > 0 && <> · <span className="tabular">{filteredTotals.map(([currency, amount]) => formatMoney(amount, currency)).join(' · ')}</span></>}
         </span>
       </div>
 

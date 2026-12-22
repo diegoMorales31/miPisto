@@ -140,6 +140,12 @@ export function OverviewPage() {
             Net this month <span className={cn('font-semibold tabular', 'text-hero-foreground')}>{formatSignedMoney(s.net)}</span>
           </p>
         )}
+        {s?.otherCurrencies.map((c) => (
+          <p key={c.currency} className="text-sm text-hero-muted">
+            Not included, in {c.currency}: <span className="tabular">{formatMoney(c.income, c.currency)}</span> in,{' '}
+            <span className="tabular">{formatMoney(c.spent, c.currency)}</span> out
+          </p>
+        ))}
       </section>
 
       <div className="grid grid-cols-3 gap-3">

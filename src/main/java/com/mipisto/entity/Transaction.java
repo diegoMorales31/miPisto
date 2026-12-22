@@ -92,6 +92,12 @@ public class Transaction {
         this.categoryManuallySet = true;
     }
 
+    /** Puts back an earlier choice (undo). */
+    public void restoreCategory(Category category, boolean manuallySet) {
+        this.category = category;
+        this.categoryManuallySet = manuallySet;
+    }
+
     public Long getId() {
         return id;
     }

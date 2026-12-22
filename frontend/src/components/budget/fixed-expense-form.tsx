@@ -17,7 +17,7 @@ export function FixedExpenseForm({ id, expense, onSaved, actions }: {
   id: string; expense?: FixedExpense; onSaved: () => void; actions: (saving: boolean) => ReactNode
 }) {
   const save = useSaveFixedExpense()
-  const categories = (useCategories().data ?? []).filter((c) => c.countsAsSpending)
+  const categories = (useCategories().data ?? []).filter((c) => c.type === 'SPENDING')
   const [name, setName] = useState(expense?.name ?? '')
   const [amount, setAmount] = useState(amountText(expense?.amount ?? null))
   const [category, setCategory] = useState(expense?.categoryId != null ? String(expense.categoryId) : NONE)

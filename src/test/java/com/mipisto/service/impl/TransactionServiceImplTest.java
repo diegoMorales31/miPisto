@@ -1,12 +1,17 @@
 package com.mipisto.service.impl;
 
+import com.mipisto.dto.CategoryChangeDto;
 import com.mipisto.dto.MonthTransactionsDto;
 import com.mipisto.entity.Category;
+import com.mipisto.entity.CategoryType;
+import com.mipisto.entity.CategoryRule;
+import com.mipisto.entity.RuleSource;
 import com.mipisto.entity.Transaction;
 import com.mipisto.exception.ResourceNotFoundException;
 import com.mipisto.repository.CategoryRepository;
 import com.mipisto.repository.TransactionRepository;
 import com.mipisto.service.CategorizationService;
+import com.mipisto.service.CategorizationService.LearnedRule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,16 +27,15 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TransactionServiceImplTest {
 
-    private final Category food = new Category("Food", "#000000", true);
-    private final Category other = new Category("Other", "#000000", true);
-    private final Category income = new Category("Income", "#000000", false);
-    private final Category transfers = new Category("Transfers", "#000000", false);
+    private final Category food = new Category("Food", "#000000", CategoryType.SPENDING);
+    private final Category other = new Category("Other", "#000000", CategoryType.SPENDING);
+    private final Category income = new Category("Income", "#000000", CategoryType.INCOME);
+    private final Category transfers = new Category("Transfers", "#000000", CategoryType.IGNORED);
 
     @Mock
     private TransactionRepository transactionRepository;
@@ -74,15 +78,19 @@ class TransactionServiceImplTest {
         when(transactionRepository.findById(1L)).thenReturn(Optional.of(corrected));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(food));
         when(transactionRepository.findByCategoryManuallySetFalse()).thenReturn(List.of(automatic));
+        CategoryRule rule = new CategoryRule("BAR LA ESQUINA", food, RuleSource.USER);
+        when(categorizationService.learnFromCorrection("BAR LA ESQUINA", null, food))
+                .thenReturn(Optional.of(new LearnedRule(rule, food, null, false)));
+        when(categorizationService.matches(rule, "BAR LA ESQUINA", null)).thenReturn(true);
         when(categorizationService.categorize(any(), any(), any())).thenReturn(food);
 
-        service.updateCategory(1L, 2L);
+        CategoryChangeDto change = service.updateCategory(1L, 2L);
 
+        assertThat(change.alsoChanged()).isEqualTo(1);
         assertThat(corrected.getCategory()).isSameAs(food);
         assertThat(corrected.isCategoryManuallySet()).isTrue();
         assertThat(automatic.getCategory()).isSameAs(food);
         assertThat(automatic.isCategoryManuallySet()).isFalse();
-        verify(categorizationService).learnFromCorrection("BAR LA ESQUINA", null, food);
     }
 
     @Test

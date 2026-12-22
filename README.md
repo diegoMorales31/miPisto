@@ -10,7 +10,7 @@ transactions automatically and turns them into a clear monthly picture:
 
 - **Overview**: spending this month by category, balance and charts.
 - **Transactions**: every movement, auto-categorized by keyword rules; fixing a category teaches
-  the app a new rule.
+  the app a rule for that shop, with Undo. Your rules are listed on the **Account** page.
 - **My budget**: monthly income, fixed expenses and per-category limits.
 - **My plans**: savings goals with money set apart and a due date, plus what is still free to spend.
 - **Bank**: connect, reconnect or disconnect banks; sync on demand, when the app opens, and in the
@@ -45,7 +45,7 @@ over my private [Tailscale](https://tailscale.com) network.
   and the database listen on localhost only, and the bank password is never seen (PSD2 consent
   flow through a licensed provider).
 - **Reliable data**: PostgreSQL with versioned Flyway migrations keeps the schema reproducible;
-  tests run on in-memory H2, and the bank import also on real PostgreSQL when Docker is running.
+  tests run on in-memory H2, and the bank import and plan changes also on real PostgreSQL when Docker is running.
 - **Fast, modern UI**: Vite for instant reloads, TanStack Query for caching and background
   refetching, shadcn/ui + Tailwind for consistent components, Chart.js for the reports.
 - **Private remote access without exposing anything**: Tailscale gives encrypted access from my

@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -39,6 +40,11 @@ public class SavingPlan {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Goes up with every change, so an edit form opened before it can be recognised. */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     protected SavingPlan() {
     }
@@ -76,5 +82,6 @@ public class SavingPlan {
     public BigDecimal getSavedAmount() { return savedAmount; }
     public LocalDate getDueDate() { return dueDate; }
     public Instant getCreatedAt() { return createdAt; }
+    public long getVersion() { return version; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

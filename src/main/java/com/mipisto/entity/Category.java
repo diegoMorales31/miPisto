@@ -2,6 +2,8 @@ package com.mipisto.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -22,17 +24,17 @@ public class Category {
     @Column(nullable = false, length = 7)
     private String color;
 
-    /** False for categories such as Income or Transfers, which are left out of spending percentages. */
-    @Column(name = "counts_as_spending", nullable = false)
-    private boolean countsAsSpending = true;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private CategoryType type = CategoryType.SPENDING;
 
     protected Category() {
     }
 
-    public Category(String name, String color, boolean countsAsSpending) {
+    public Category(String name, String color, CategoryType type) {
         this.name = name;
         this.color = color;
-        this.countsAsSpending = countsAsSpending;
+        this.type = type;
     }
 
     public Long getId() {
@@ -55,11 +57,11 @@ public class Category {
         this.color = color;
     }
 
-    public boolean isCountsAsSpending() {
-        return countsAsSpending;
+    public CategoryType getType() {
+        return type;
     }
 
-    public void setCountsAsSpending(boolean countsAsSpending) {
-        this.countsAsSpending = countsAsSpending;
+    public boolean isSpending() {
+        return type == CategoryType.SPENDING;
     }
 }

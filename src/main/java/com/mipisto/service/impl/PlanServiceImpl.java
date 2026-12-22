@@ -4,9 +4,11 @@ import com.mipisto.dto.PlanDto;
 import com.mipisto.dto.PlanFundsDto;
 import com.mipisto.dto.PlanDto.PlanStatus;
 import com.mipisto.dto.PlanRequest;
+import com.mipisto.entity.BudgetSettings;
 import com.mipisto.entity.SavingPlan;
 import com.mipisto.exception.PlanException;
 import com.mipisto.exception.ResourceNotFoundException;
+import com.mipisto.repository.BudgetSettingsRepository;
 import com.mipisto.repository.SavingPlanRepository;
 import com.mipisto.service.BalanceService;
 import com.mipisto.service.PlanService;
@@ -36,9 +38,12 @@ public class PlanServiceImpl implements PlanService {
 
     private final SavingPlanRepository repository;
     private final BalanceService balanceService;
+    private final BudgetSettingsRepository budgetSettingsRepository;
     private final Clock clock;
 
-    public PlanServiceImpl(SavingPlanRepository repository, BalanceService balanceService, Clock clock) {
+    public PlanServiceImpl(SavingPlanRepository repository, BalanceService balanceService,
+                           BudgetSettingsRepository budgetSettingsRepository, Clock clock) {
+        this.budgetSettingsRepository = budgetSettingsRepository;
         this.repository = repository;
         this.balanceService = balanceService;
         this.clock = clock;
@@ -59,6 +64,7 @@ public class PlanServiceImpl implements PlanService {
     @Override
     @Transactional
     public PlanDto create(PlanRequest request) {
+        oneChangeAtATime();
         checkCanSetApart(orZero(request.savedAmount()));
         SavingPlan plan = new SavingPlan(request.name().trim(), request.targetAmount(),
                 orZero(request.savedAmount()), request.dueDate(), clock.instant());
@@ -68,11 +74,15 @@ public class PlanServiceImpl implements PlanService {
     @Override
     @Transactional
     public PlanDto update(Long id, PlanRequest request) {
+        oneChangeAtATime();
         SavingPlan plan = find(id);
+        if (request.version() != null && request.version() != plan.getVersion()) {
+            throw new PlanException("This plan has changed since you opened it. Close this form and open it again to see the latest figures.");
+        }
         checkCanSetApart(orZero(request.savedAmount()).subtract(plan.getSavedAmount()));
         plan.update(request.name().trim(), request.targetAmount(), orZero(request.savedAmount()),
                 request.dueDate(), clock.instant());
-        return toDto(plan);
+        return saved(plan);
     }
 
     @Override
@@ -81,15 +91,17 @@ public class PlanServiceImpl implements PlanService {
         if (amount == null || amount.signum() == 0) {
             throw new PlanException("Enter an amount other than 0.");
         }
+        oneChangeAtATime();
         SavingPlan plan = find(id);
         checkCanSetApart(amount);
         plan.addMoney(amount, clock.instant());
-        return toDto(plan);
+        return saved(plan);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
+        oneChangeAtATime();
         repository.delete(find(id));
     }
 
@@ -99,6 +111,20 @@ public class PlanServiceImpl implements PlanService {
         BigDecimal setApart = repository.totalSaved();
         BigDecimal balance = eurBalance();
         return new PlanFundsDto(balance, setApart, balance == null ? null : balance.subtract(setApart));
+    }
+
+    /**
+     * Makes simultaneous plan changes wait for each other until this one is saved: the balance limit is on
+     * all plans together, so one shared row is locked. Call it before reading any plan.
+     */
+    private void oneChangeAtATime() {
+        budgetSettingsRepository.lock(BudgetSettings.ID);
+    }
+
+    /** Writes the change first, so the answer carries the new version. */
+    private PlanDto saved(SavingPlan plan) {
+        repository.flush();
+        return toDto(plan);
     }
 
     /**
@@ -148,7 +174,7 @@ public class PlanServiceImpl implements PlanService {
             monthlyNeeded = remaining.divide(BigDecimal.valueOf(months), 2, RoundingMode.CEILING);
         }
         return new PlanDto(p.getId(), p.getName(), p.getTargetAmount(), p.getSavedAmount(), p.getDueDate(),
-                progress, remaining, daysLeft, monthlyNeeded, status);
+                progress, remaining, daysLeft, monthlyNeeded, status, p.getVersion());
     }
 
     private static boolean isReached(SavingPlan p) {

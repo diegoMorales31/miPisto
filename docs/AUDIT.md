@@ -79,6 +79,8 @@ The security base is good. I found no way in without the password. The serious p
 
 ### 3. Transfers and refunds count as income; dollars are added to euros
 
+**Status (22 December): fixed.** Categories have a type, and `MonthlyTotals` is the one calculation behind the Overview, Transactions and the budget. Purchase refunds no rule recognises go to Other instead of Income (V11).
+
 **What I did:** imported a 500 € transfer from my own account, a 20 € Zara refund and a 100 USD hotel.
 
 **Result**
@@ -96,6 +98,8 @@ The security base is good. I found no way in without the password. The serious p
 - Put the calculation in one shared class used by the Overview and the budget.
 
 ### 4. Correcting one category can silently re-sort unrelated transactions
+
+**Status (22 December): fixed.** The app learns the shop name, never generic words, and changes only transactions of that shop. There is an Undo button and a "My rules" list on the Account page. Undo is kept in memory, so it is lost on a restart.
 
 **What I did:** moved a single transaction, `COMPRA 4433`, to Food.
 
@@ -133,6 +137,8 @@ All data lives in one Docker volume, and the project has no backup script or ins
 
 ### 7. Simultaneous plan changes lose money and break the balance limit
 
+**Status (22 December): fixed.** Plan changes wait for each other, and an outdated form is refused.
+
 - 20 simultaneous "+10 €" requests all answered "success", but the plan ended with **30 €, not 200 €**.
 - With a balance of 1.000 €, 10 simultaneous requests set apart **2.830 €**.
 
@@ -161,6 +167,8 @@ If the bank omits the debit/credit indicator, a 33 € gym payment is saved as +
 **Fix:** use the amount's sign when there is one. Otherwise, skip the transaction and report it as in finding 1.
 
 ### 11. Some transactions can't be re-categorised
+
+**Status (22 December): fixed.** The category is saved and nothing is learned.
 
 If the description has only numbers and there is no merchant, choosing a category fails with a 500 (`CategorizationServiceImpl.java:64`). The change is lost.
 
@@ -223,7 +231,7 @@ The live app is an IntelliJ run on a MacBook. If the IDE closes or the laptop sl
 | 22 | Before the first account exists, anyone who can reach the app can create it. This returns if the database is ever empty | Reproduced | Ask for a one-time code printed in the server log |
 | 23 | Cents are too faint: contrast 2.9:1 (light) and 4.0:1 (dark), where normal-size text needs 4.5:1 | Calculated | Raise the opacity in `money.tsx` |
 | 24 | Removing a fixed expense is immediate, with no confirmation or undo. Plans do ask | Code | Add the same confirmation, or an Undo |
-| 25 | Tests use H2, not PostgreSQL, and nothing runs them automatically. H2 can't be relied on for findings 1, 7, 18 and 19 | Code | Test against PostgreSQL with Testcontainers; add GitHub Actions. **Partly done:** `BankImportPostgresTest` runs the import on PostgreSQL |
+| 25 | Tests use H2, not PostgreSQL, and nothing runs them automatically. H2 can't be relied on for findings 1, 7, 18 and 19 | Code | Test against PostgreSQL with Testcontainers; add GitHub Actions. **Partly done:** `BankImportPostgresTest` and `PlanConcurrencyPostgresTest` run the import and simultaneous plan changes on PostgreSQL |
 | 26 | Leftovers: `IDEAS.md` is empty and tracked although ignored, `frontend/README.md` is the Vite template, and the development log still says 82 tests | Code | Clean up |
 
 ---

@@ -12,7 +12,6 @@ export interface Transaction {
   categoryId: number | null
   categoryName: string | null
   categoryColor: string | null
-  countsAsSpending: boolean
   manuallyCategorized: boolean
   expense: boolean
 }
@@ -28,6 +27,7 @@ export interface CategoryTotal {
   categoryId: number | null
   name: string
   color: string
+  /** After refunds; negative when more was refunded than spent. */
   amount: number
 }
 
@@ -44,13 +44,32 @@ export interface MonthSummary {
   net: number
   byCategory: CategoryTotal[]
   trend: MonthTotals[]
+  /** The figures above are in euros; other currencies are never added to them. */
+  otherCurrencies: { currency: string; spent: number; income: number }[]
 }
 
 export interface Category {
   id: number
   name: string
   color: string
-  countsAsSpending: boolean
+  /** IGNORED (transfers, Bizum) is neither spending nor income. */
+  type: 'SPENDING' | 'INCOME' | 'IGNORED'
+}
+
+/** Result of changing a category: how many similar transactions moved too, and the id to undo it all. */
+export interface CategoryChange {
+  transaction: Transaction
+  alsoChanged: number
+  ruleLearned: boolean
+  undoId: string
+}
+
+/** A rule learned from a correction: transactions with this text get this category. */
+export interface CategoryRule {
+  id: number
+  text: string
+  categoryName: string
+  categoryColor: string
 }
 
 export interface AccountBalance {
@@ -106,6 +125,7 @@ export interface Plan {
   daysLeft: number | null
   monthlyNeeded: number | null
   status: PlanStatus
+  version: number
 }
 
 export interface PlanInput {
@@ -113,6 +133,8 @@ export interface PlanInput {
   targetAmount: number
   savedAmount: number
   dueDate: string | null
+  /** When editing: the version the form was opened with, so newer data is not overwritten. */
+  version?: number
 }
 
 /** Bank balance (EUR) against the money set apart in plans; balance and free are null without a known balance. */

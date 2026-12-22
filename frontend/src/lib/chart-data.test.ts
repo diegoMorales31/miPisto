@@ -26,6 +26,7 @@ describe('percentages and trend', () => {
   it('handles an empty month without dividing by zero', () => {
     expect(percentages([0, 0])).toEqual([0, 0])
     expect(percentages([75, 25])).toEqual([75, 25])
+    expect(percentages([75, 25, -40])).toEqual([75, 25, 0])
   })
   it('labels months and splits the series', () => {
     const s = trendSeries([{ month: '2026-10', spent: 40, income: 0 }, { month: '2026-11', spent: 100, income: 1000 }])

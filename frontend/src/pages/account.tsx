@@ -2,6 +2,7 @@ import { LogOutIcon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/page-header'
+import { RulesCard } from '@/components/rules-card'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -66,6 +67,8 @@ export function AccountPage() {
           </form>
         </CardContent>
       </Card>
+
+      <RulesCard />
 
       <Button variant="outline" className="self-start" onClick={() => void signOut()}>
         <LogOutIcon data-icon="inline-start" /> Sign out

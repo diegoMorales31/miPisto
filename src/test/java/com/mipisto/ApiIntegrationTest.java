@@ -126,8 +126,8 @@ class ApiIntegrationTest {
                         .cookie(token).header("X-XSRF-TOKEN", token.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.categoryName").value("Food"))
-                .andExpect(jsonPath("$.manuallyCategorized").value(true));
+                .andExpect(jsonPath("$.transaction.categoryName").value("Food"))
+                .andExpect(jsonPath("$.transaction.manuallyCategorized").value(true));
     }
 
     @Test
