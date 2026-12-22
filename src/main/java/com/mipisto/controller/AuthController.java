@@ -2,6 +2,7 @@ package com.mipisto.controller;
 
 import com.mipisto.dto.SetupRequest;
 import com.mipisto.exception.AccountException;
+import com.mipisto.service.LoginAttemptService;
 import com.mipisto.service.UserAccountService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,13 +16,16 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AuthController {
 
     private final UserAccountService userAccountService;
+    private final LoginAttemptService loginAttempts;
 
-    public AuthController(UserAccountService userAccountService) {
+    public AuthController(UserAccountService userAccountService, LoginAttemptService loginAttempts) {
+        this.loginAttempts = loginAttempts;
         this.userAccountService = userAccountService;
     }
 
     @GetMapping("/login")
-    public String login() {
+    public String login(Model model) {
+        model.addAttribute("wait", loginAttempts.secondsToWait());
         return "login";
     }
 

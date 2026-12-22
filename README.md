@@ -44,6 +44,7 @@ over my private [Tailscale](https://tailscale.com) network.
 - **Safe with real bank data**: Spring Security sign-in with BCrypt-hashed passwords, the server
   and the database listen on localhost only, and the bank password is never seen (PSD2 consent
   flow through a licensed provider).
+- **First start**: creating the account asks for a setup code, printed in the app's log.
 - **Reliable data**: PostgreSQL with versioned Flyway migrations keeps the schema reproducible;
   tests run on in-memory H2, and the bank import and plan changes also on real PostgreSQL when Docker is running.
 - **Fast, modern UI**: Vite for instant reloads, TanStack Query for caching and background

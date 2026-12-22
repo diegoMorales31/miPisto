@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useMe } from '@/hooks/queries'
+import { useMe, useSignOutOtherDevices } from '@/hooks/queries'
 import { api, signOut } from '@/lib/api'
 
 const MIN_LENGTH = 12
 
 export function AccountPage() {
   const me = useMe()
+  const signOutOthers = useSignOutOtherDevices()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -28,7 +29,7 @@ export function AccountPage() {
     setSaving(true)
     try {
       await api.post('/api/account/password', { currentPassword: current, newPassword: next, confirmPassword: confirm })
-      toast.success('Password changed', { description: 'Browsers that kept you signed in will ask for it again.' })
+      toast.success('Password changed', { description: 'Your other devices are signed out.' })
       setCurrent(''); setNext(''); setConfirm('')
     } catch (err) {
       setError((err as Error).message)
@@ -65,6 +66,18 @@ export function AccountPage() {
               {saving ? 'Saving…' : 'Change password'}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Other devices</CardTitle>
+          <CardDescription>Lost your phone, or signed in on a computer that is not yours? This device stays signed in.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" disabled={signOutOthers.isPending} onClick={() => signOutOthers.mutate()}>
+            {signOutOthers.isPending ? 'Signing out…' : 'Sign out other devices'}
+          </Button>
         </CardContent>
       </Card>
 

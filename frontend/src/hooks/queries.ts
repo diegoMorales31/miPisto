@@ -65,6 +65,14 @@ export const useMe = () =>
     staleTime: Infinity,
   })
 
+export function useSignOutOtherDevices() {
+  return useMutation({
+    mutationFn: () => api.post<void>('/api/account/sign-out-others'),
+    onSuccess: () => toast.success('Your other devices are signed out'),
+    onError: (e: Error) => toast.error('Could not sign out the other devices', { description: e.message }),
+  })
+}
+
 /** Everything that depends on how transactions are sorted, in every month. */
 function refreshCategories(client: QueryClient) {
   for (const key of ['transactions', 'summary', 'budget', 'rules']) client.invalidateQueries({ queryKey: [key] })

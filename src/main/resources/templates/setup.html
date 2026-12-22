@@ -12,9 +12,13 @@
 
     <div class="card">
         <form method="post" th:action="@{/setup}">
+            <label>Setup code
+                <input type="text" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
+                <span class="hint">It is in the app's log, printed when it started. Only whoever runs the app can see it.</span>
+            </label>
             <label>Username
                 <input type="text" name="username" th:value="${username}" autocomplete="username"
-                       required minlength="3" maxlength="50" pattern="[A-Za-z0-9._\-]+" autofocus>
+                       required minlength="3" maxlength="50" pattern="[A-Za-z0-9._\-]+">
                 <span class="hint">3–50 characters: letters, digits, dot, dash or underscore.</span>
             </label>
             <label>Password

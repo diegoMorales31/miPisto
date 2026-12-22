@@ -148,11 +148,15 @@ This needs two changes at almost the same moment, such as two devices, so it is 
 
 ### 8. Changing the password leaves other sessions signed in
 
+**Status (22 December): fixed.** Changing the password signs out every other device, including the ones kept signed in. The Account page has "Sign out other devices".
+
 After a password change, a second browser that was already signed in kept full access. Only the "keep me signed in" tokens are removed (`UserAccountServiceImpl.java:81`). If you change the password because someone got in, they stay in.
 
 **Fix:** close all other sessions on a password change, and add "Sign out everywhere" to the Account page.
 
 ### 9. Unlimited password guesses
+
+**Status (22 December): fixed.** After 5 wrong passwords there is a wait of 5 seconds, doubling up to 1 minute. It is shared by the whole app, because every device arrives from the same address through Tailscale: someone who keeps guessing can delay a new sign-in, but not a device already signed in.
 
 150 wrong passwords in 9.6 seconds, with no delay and no block. The development log called this less important because the app was local. It is now also reachable through Tailscale. The exposure is limited to your tailnet, and the 12-character minimum helps.
 
@@ -227,12 +231,18 @@ The live app is an IntelliJ run on a MacBook. If the IDE closes or the laptop sl
 | 18 | Invalid input gives a 500 instead of a 400: null characters in names, extreme years in `month` or `dueDate` | Reproduced | Validate text and limit years to a sensible range |
 | 19 | Setting the same new category limit twice at once gives a 500 (9 of 20 requests) | Reproduced | Use an insert-or-update statement |
 | 20 | Error messages show internals: raw bank responses and Java class names | Reproduced | Log the detail, show a plain message |
-| 21 | No Content-Security-Policy header, so nothing limits the damage if a script is ever injected | Reproduced | Add a policy that allows only the app's own files |
-| 22 | Before the first account exists, anyone who can reach the app can create it. This returns if the database is ever empty | Reproduced | Ask for a one-time code printed in the server log |
+| 21 | No Content-Security-Policy header, so nothing limits the damage if a script is ever injected | Reproduced | Add a policy that allows only the app's own files. **Fixed.** Checked on every screen |
+| 22 | Before the first account exists, anyone who can reach the app can create it. This returns if the database is ever empty | Reproduced | Ask for a one-time code printed in the server log. **Fixed** |
 | 23 | Cents are too faint: contrast 2.9:1 (light) and 4.0:1 (dark), where normal-size text needs 4.5:1 | Calculated | Raise the opacity in `money.tsx` |
 | 24 | Removing a fixed expense is immediate, with no confirmation or undo. Plans do ask | Code | Add the same confirmation, or an Undo |
 | 25 | Tests use H2, not PostgreSQL, and nothing runs them automatically. H2 can't be relied on for findings 1, 7, 18 and 19 | Code | Test against PostgreSQL with Testcontainers; add GitHub Actions. **Partly done:** `BankImportPostgresTest` and `PlanConcurrencyPostgresTest` run the import and simultaneous plan changes on PostgreSQL |
 | 26 | Leftovers: `IDEAS.md` is empty and tracked although ignored, `frontend/README.md` is the Vite template, and the development log still says 82 tests | Code | Clean up |
+
+## Found while fixing
+
+- **Fixed:** some transaction descriptions contained the full card number. New imports store only the last 4 digits, and V12 does the same to the stored ones, for good. Older backups still contain it.
+- **Fixed:** in the spending report, the percentages stayed the same after changing a category or the month. The grouped column is now called "Rest", so it can't be confused with the Other category, and every category is listed with its amount.
+- **Open:** two corrections at the same moment that teach the same new shop can give one of them a 500.
 
 ---
 

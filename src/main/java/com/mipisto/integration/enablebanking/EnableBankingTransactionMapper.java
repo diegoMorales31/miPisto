@@ -78,8 +78,9 @@ public final class EnableBankingTransactionMapper {
                 externalId = contentId(accountKey, date, amount, text, occurrence);
             }
             String currency = Objects.requireNonNullElse(t.transactionAmount().currency(), "EUR");
+            // Hidden only now: the ID above comes from the bank's text, so it stays the same as before.
             result.add(new ImportedTransaction(externalId, date, amount, currency,
-                    text, truncate(merchant, MAX_MERCHANT)));
+                    CardNumbers.mask(text), truncate(CardNumbers.mask(merchant), MAX_MERCHANT)));
         }
         return new Mapped(result, unreadable);
     }

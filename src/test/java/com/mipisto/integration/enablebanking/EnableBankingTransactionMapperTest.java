@@ -133,4 +133,22 @@ class EnableBankingTransactionMapperTest {
         assertThat(EnableBankingTransactionMapper.isContentOrPositionalId("acc:TX-9F2A")).isFalse();
         assertThat(EnableBankingTransactionMapper.isContentOrPositionalId("demo-17")).isFalse();
     }
+
+    @Test
+    void hidesTheCardNumberButKeepsTheIdOfTheOriginalText() {
+        String original = "COMPRA NEWYORKER, MADRID, TARJETA 4111111111111111 , COMISION 0,00";
+        var result = map("acc", List.of(tx(null, "1.50", "DBIT", "BOOK", null, null, List.of(original)))).getFirst();
+
+        assertThat(result.description()).isEqualTo("COMPRA NEWYORKER, MADRID, TARJETA ****1111 , COMISION 0,00");
+        assertThat(result.externalId()).isEqualTo(EnableBankingTransactionMapper.contentId("acc", DAY, result.amount(), original, 1));
+    }
+
+    @Test
+    void hidesOnlyCardNumbers() {
+        assertThat(CardNumbers.mask("CAJERO . . . PAN: 4111111111111111..")).isEqualTo("CAJERO . . . PAN: ****1111..");
+        assertThat(CardNumbers.mask("Compra tarj. 4111 1111 1111 1111 LIDL")).isEqualTo("Compra tarj. ****1111 LIDL");
+        for (String other : List.of("REF. MANDATO 1234567890123456 SEGUROS", "PAGO MOVIL EN BAR EJEMPLO, MADRID ES, TARJ. :*123456", "RECIBO 1234 5678 901")) {
+            assertThat(CardNumbers.mask(other)).isEqualTo(other);
+        }
+    }
 }

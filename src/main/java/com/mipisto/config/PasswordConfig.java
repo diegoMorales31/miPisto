@@ -1,11 +1,13 @@
 package com.mipisto.config;
 
+import com.mipisto.repository.RememberMeTokenRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
-import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 import javax.sql.DataSource;
 
@@ -21,9 +23,19 @@ public class PasswordConfig {
 
     /** "Remember me" tokens in the persistent_logins table (created by Flyway V5). */
     @Bean
-    public PersistentTokenRepository rememberMeTokenRepository(DataSource dataSource) {
-        JdbcTokenRepositoryImpl repository = new JdbcTokenRepositoryImpl();
-        repository.setDataSource(dataSource);
-        return repository;
+    public RememberMeTokenRepository rememberMeTokenRepository(DataSource dataSource) {
+        return new RememberMeTokenRepository(dataSource);
+    }
+
+    /** The open sessions, to be able to sign out the other devices. */
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /** Tells the registry when a session ends, so it does not grow for ever. */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 }
