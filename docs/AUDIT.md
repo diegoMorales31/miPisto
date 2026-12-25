@@ -217,6 +217,8 @@ The live app is an IntelliJ run on a MacBook. If the IDE closes or the laptop sl
 
 ### 17. The instructions the app points to don't exist
 
+**Status (25 December): fixed.** The README covers setup, the `keytool` command, a forgotten password, backup and restore.
+
 - The Bank page and `application.example.yml` say "see the README" for setup and the `keytool` command. The README has neither.
 - The development log says the README explains how to reset a forgotten password. It doesn't, so a forgotten password means editing the database by hand.
 
