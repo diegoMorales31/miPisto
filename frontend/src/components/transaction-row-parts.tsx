@@ -5,6 +5,7 @@ import { CategoryDot } from '@/components/category-dot'
 import { useCategories, useUpdateCategory } from '@/hooks/queries'
 import { initial } from '@/lib/colors'
 import { formatSignedMoney } from '@/lib/format'
+import { payeeName } from '@/lib/payee'
 import type { Transaction } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -23,16 +24,16 @@ export function PayeeAvatar({ t }: { t: Transaction }) {
       aria-hidden
       className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground"
     >
-      {initial(t.merchant ?? t.description)}
+      {initial(payeeName(t))}
     </span>
   )
 }
 
+/** Only the name; the bank's whole text shows on hover. */
 export function Payee({ t }: { t: Transaction }) {
   return (
     <div className="min-w-0">
-      <div className="truncate font-medium">{t.merchant ?? t.description}</div>
-      {t.merchant && <div className="truncate text-xs text-muted-foreground">{t.description}</div>}
+      <div className="truncate font-medium" title={t.description}>{payeeName(t)}</div>
     </div>
   )
 }
@@ -52,7 +53,7 @@ export function CategoryPicker({ t }: { t: Transaction }) {
         }}
         disabled={update.isPending}
       >
-        <SelectTrigger size="sm" className="w-40" aria-label={`Category of ${t.merchant ?? t.description}`}>
+        <SelectTrigger size="sm" className="w-40" aria-label={`Category of ${payeeName(t)}`}>
           <CategoryDot color={t.categoryColor} />
           <SelectValue placeholder="Choose…" />
         </SelectTrigger>
