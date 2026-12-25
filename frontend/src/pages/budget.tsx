@@ -32,7 +32,7 @@ function Figure({ label, amount, sign, tone, equation }: {
         <InfoHint label={label.toLowerCase()} equation={equation} />
       </span>
       <span className={cn('truncate text-lg font-medium tabular', tone === 'bad' && 'text-destructive')}>
-        {amount === null ? '—' : <>{sign}<Money amount={amount} /></>}
+        {amount === null ? '—' : <>{sign}<Money amount={amount} dimCents={tone !== 'bad'} /></>}
       </span>
     </div>
   )
@@ -51,12 +51,14 @@ function Summary({ budget }: { budget: Budget }) {
           <Figure label="Left unassigned" amount={budget.unassigned} tone={short ? 'bad' : undefined} equation={unassignedEquation(budget)} />
         </div>
         <p className={cn('text-sm text-muted-foreground', short && 'text-destructive')}>{unassignedLine(budget)}</p>
-        <p className="flex flex-wrap items-center gap-x-1 border-t pt-3 text-sm">
-          <span>
-            Spent in {formatMonth(budget.month)}: <Money amount={budget.spent} className="font-medium" />
-            {share !== null && <span className="text-muted-foreground"> of <Money amount={budget.planned} /> planned ({share}%)</span>}
+        <p className="border-t pt-3 text-sm">
+          Spent in {formatMonth(budget.month)}: <Money amount={budget.spent} className="font-medium" />
+          {share !== null && <span className="text-muted-foreground"> of <Money amount={budget.planned} dimCents={false} /> planned</span>}{' '}
+          {/* Kept together, so the ⓘ never drops onto a line of its own. */}
+          <span className="inline-flex items-center gap-1 align-bottom whitespace-nowrap text-muted-foreground">
+            {share !== null && `(${share}%)`}
+            <InfoHint label="the share of the budget spent" equation={spentEquation(budget)} />
           </span>
-          <InfoHint label="the share of the budget spent" equation={spentEquation(budget)} />
         </p>
       </CardContent>
     </Card>

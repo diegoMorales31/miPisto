@@ -8,6 +8,7 @@ import { BudgetBar } from './budget-bar'
 /**
  * One category: name, spent against plan, and a button to change its limit. The ⓘ sits beside the row
  * button rather than inside it, so opening it never opens the limit dialog.
+ * items-stretch is needed: Safari up to iOS 18 aligns the contents of a button to the start, which leaves the bar with no width.
  */
 export function CategoryBudgetRow({ category, onEdit }: { category: CategoryBudget; onEdit: () => void }) {
   const { status } = category
@@ -18,7 +19,7 @@ export function CategoryBudgetRow({ category, onEdit }: { category: CategoryBudg
         type="button"
         onClick={onEdit}
         aria-label={`${category.name}: ${categoryLine(category)}. Change the limit`}
-        className="flex w-full flex-col gap-2 rounded-xl px-3 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex w-full flex-col items-stretch gap-2 rounded-xl px-3 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex items-center justify-between gap-3 pr-6">
           <span className="flex min-w-0 items-center gap-2 font-medium">
@@ -31,7 +32,7 @@ export function CategoryBudgetRow({ category, onEdit }: { category: CategoryBudg
             </span>
           )}
         </span>
-        <BudgetBar percent={category.percent} status={status} label={`${category.name}: spent`} />
+        {status !== 'NO_BUDGET' && <BudgetBar percent={category.percent} status={status} label={`${category.name}: spent`} />}
         <span className={cn('text-xs text-muted-foreground tabular', status === 'OVER' && 'text-destructive')}>{categoryLine(category)}</span>
       </button>
     </li>

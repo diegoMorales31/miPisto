@@ -99,7 +99,7 @@ function ActionTile({ kicker, title, icon, to, onClick, busy }: {
     </>
   )
   const className =
-    'flex min-h-28 min-w-0 flex-col rounded-[1.4rem] bg-card p-4 text-left ring-1 ring-foreground/10 transition-colors hover:bg-accent focus-visible:outline-3 focus-visible:outline-ring/50 disabled:opacity-60'
+    'flex min-h-28 min-w-0 flex-col rounded-[1.4rem] bg-card px-3 py-4 text-left sm:px-4 ring-1 ring-foreground/10 transition-colors hover:bg-accent focus-visible:outline-3 focus-visible:outline-ring/50 disabled:opacity-60'
   return to ? (
     <Link to={to} className={className}>{body}</Link>
   ) : (
@@ -148,7 +148,8 @@ export function OverviewPage() {
         ))}
       </section>
 
-      <div className="grid grid-cols-3 gap-3">
+      {/* Phones: the middle column takes the width "Transactions" needs. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 sm:grid-cols-3">
         <ActionTile kicker="Fetch new" title="Sync" icon={<RefreshCwIcon className={cn('size-5', sync.isPending && 'animate-spin')} />} onClick={() => sync.mutate()} busy={sync.isPending} />
         <ActionTile kicker="See all" title="Transactions" icon={<ListIcon className="size-5" />} to={`/transactions${month === currentMonth() ? '' : `?month=${month}`}`} />
         <ActionTile kicker="Manage" title="Bank" icon={<LandmarkIcon className="size-5" />} to="/bank" />

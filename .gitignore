@@ -46,3 +46,6 @@ config/application*.yml
 
 # Design reference images (kept locally, not in git)
 frontend/UI_IDEAS/
+
+# Screenshots of problems to fix; they can show real figures (kept locally, not in git)
+frontend/adjustments/

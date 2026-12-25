@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 /**
  * A small ⓘ that shows how a figure is calculated: the formula in words, then the same formula with the
  * real numbers. Opens on hover with a mouse, and on tap (closed by tapping outside) on a phone.
+ * The ::after makes the area that answers a tap 44 px wide without moving anything around it.
  */
 export function InfoHint({ label, equation, className }: { label: string; equation: Equation; className?: string }) {
   return (
@@ -16,7 +17,7 @@ export function InfoHint({ label, equation, className }: { label: string; equati
         closeDelay={100}
         aria-label={`How ${label} is calculated`}
         className={cn(
-          'inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:text-foreground',
+          'relative after:absolute after:-inset-3 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:text-foreground',
           className,
         )}
       >
