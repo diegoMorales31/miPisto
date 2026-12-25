@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -187,8 +188,9 @@ public class TransactionSyncServiceImpl implements TransactionSyncService {
                 imported += count == null ? 0 : count;
             } catch (DataIntegrityViolationException e) {
                 refused++;
-                log.error("Skipped a transaction of {} from '{}' the database refused: {}",
-                        t.bookingDate(), source.name(), e.getMostSpecificCause().getMessage());
+                // Not the database's message: it can quote the transaction.
+                log.error("Skipped a transaction of {} from '{}' the database refused (SQL state {})", t.bookingDate(),
+                        source.name(), e.getMostSpecificCause() instanceof SQLException sql ? sql.getSQLState() : "unknown");
             }
         }
         transactions.executeWithoutResult(status -> source.stored(batch, to));

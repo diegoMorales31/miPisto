@@ -92,16 +92,27 @@ class EnableBankingClientTest {
     }
 
     @Test
-    void apiErrorsBecomeBankConnectionExceptionWithBody() {
+    void apiErrorsNeverCarryTheAnswerOfTheBank() {
         server.expect(requestTo(API + "/aspsps?country=ES"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .body("{\"message\":\"Invalid JWT\",\"code\":401}"));
+                        .body("{\"message\":\"Secret detail\",\"code\":401,\"error\":\"UNAUTHORIZED_ACCESS\"}"));
 
         assertThatThrownBy(() -> client.getAspsps("ES"))
                 .isInstanceOf(BankConnectionException.class)
-                .hasMessageContaining("HTTP 401")
-                .hasMessageContaining("Invalid JWT");
+                .hasMessage("Enable Banking could not list banks (HTTP 401, UNAUTHORIZED_ACCESS). Try again later.")
+                .hasNoCause();
+    }
+
+    @Test
+    void anUnreadableAnswerIsNotQuoted() {
+        server.expect(requestTo(API + "/aspsps?country=ES"))
+                .andRespond(withStatus(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON).body("Secret detail"));
+
+        assertThatThrownBy(() -> client.getAspsps("ES"))
+                .isInstanceOf(BankConnectionException.class)
+                .hasMessage("Enable Banking could not list banks: it did not answer, or the answer could not be read. Try again later.")
+                .hasNoCause();
     }
 
     @Test

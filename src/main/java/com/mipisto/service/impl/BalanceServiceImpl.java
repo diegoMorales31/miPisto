@@ -95,7 +95,7 @@ public class BalanceServiceImpl implements BalanceService {
                     expiredConnections.add(account.getConnection().getId());
                 }
             } catch (NumberFormatException e) {
-                log.error("Enable Banking account {}: unreadable balance: {}", account.getIbanMasked(), e.getMessage());
+                log.error("Enable Banking account {}: unreadable balance", account.getIbanMasked());
                 problems.add(unreadable(account));
             }
         }

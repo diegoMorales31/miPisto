@@ -111,8 +111,10 @@ public class BankConnectionServiceImpl implements BankConnectionService {
         pendingLogin(state);
         if (error != null || code == null || code.isBlank()) {
             markFailed(state);
-            throw new BankConnectionException("The bank login was not completed: "
-                    + (errorDescription != null ? errorDescription : error != null ? error : "no authorization code"));
+            // Only the standard error code is used: the description is free text that arrives in the address.
+            throw new BankConnectionException("access_denied".equals(error)
+                    ? "The bank login was cancelled or refused. Start again when you are ready."
+                    : "The bank login was not completed. Please start again.");
         }
 
         SessionResponse session;

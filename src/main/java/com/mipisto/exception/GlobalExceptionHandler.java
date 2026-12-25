@@ -36,9 +36,16 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
-    public ProblemDetail handleBadInput(Exception ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request: " + ex.getMessage());
+    /** The exceptions' own messages name Java classes, so they are not shown. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleBadParameter(MethodArgumentTypeMismatchException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "The value of '" + ex.getName() + "' is not valid.");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "The request could not be read. Check the values and try again.");
     }
 
     /** A broken account rule; the message is meant for the user. */

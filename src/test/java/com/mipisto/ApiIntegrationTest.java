@@ -15,6 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -110,7 +111,9 @@ class ApiIntegrationTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    /** Needs a new context: with(csrf()) in any earlier test replaces the real cookie repository in the shared one. */
     @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     void changeCategoryNeedsCsrfAndAcceptsTheCookieTokenInAHeader() throws Exception {
         Long food = categoryRepository.findByName("Food").orElseThrow().getId();
         String body = "{\"categoryId\":" + food + "}";
@@ -231,5 +234,16 @@ class ApiIntegrationTest {
         mvc.perform(delete("/api/bank/connections/{id}", 1).with(csrf()))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value(containsString("not configured")));
+    }
+
+    @Test
+    void invalidInputIsExplainedWithoutJavaNames() throws Exception {
+        mvc.perform(get("/api/transactions").param("month", "nonsense"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The value of 'month' is not valid."));
+        mvc.perform(post("/api/plans").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Bike\",\"targetAmount\":\"abc\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The request could not be read. Check the values and try again."));
     }
 }

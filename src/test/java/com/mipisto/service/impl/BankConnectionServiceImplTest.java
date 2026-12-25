@@ -97,8 +97,8 @@ class BankConnectionServiceImplTest {
         BankConnection pending = new BankConnection("Mock ASPSP", "ES", "s1");
         when(repository.findByState("s1")).thenReturn(Optional.of(pending));
 
-        assertThatThrownBy(() -> service.completeConnection(null, "s1", "access_denied", "Cancelled by user"))
-                .hasMessageContaining("Cancelled by user");
+        assertThatThrownBy(() -> service.completeConnection(null, "s1", "access_denied", "Text from the address"))
+                .hasMessage("The bank login was cancelled or refused. Start again when you are ready.");
         assertThat(pending.getStatus()).isEqualTo(ConnectionStatus.FAILED);
     }
 

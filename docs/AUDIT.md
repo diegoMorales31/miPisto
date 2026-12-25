@@ -230,7 +230,7 @@ The live app is an IntelliJ run on a MacBook. If the IDE closes or the laptop sl
 |---|---|---|---|
 | 18 | Invalid input gives a 500 instead of a 400: null characters in names, extreme years in `month` or `dueDate` | Reproduced | Validate text and limit years to a sensible range |
 | 19 | Setting the same new category limit twice at once gives a 500 (9 of 20 requests) | Reproduced | Use an insert-or-update statement |
-| 20 | Error messages show internals: raw bank responses and Java class names | Reproduced | Log the detail, show a plain message |
+| 20 | Error messages show internals: raw bank responses and Java class names | Reproduced | Log the detail, show a plain message. **Fixed:** the bank's raw replies are neither shown nor logged, only the HTTP status and error code. Still open: if the database refuses a transaction, Hibernate's own log line can quote it |
 | 21 | No Content-Security-Policy header, so nothing limits the damage if a script is ever injected | Reproduced | Add a policy that allows only the app's own files. **Fixed.** Checked on every screen |
 | 22 | Before the first account exists, anyone who can reach the app can create it. This returns if the database is ever empty | Reproduced | Ask for a one-time code printed in the server log. **Fixed** |
 | 23 | Cents are too faint: contrast 2.9:1 (light) and 4.0:1 (dark), where normal-size text needs 4.5:1 | Calculated | Raise the opacity in `money.tsx` |
@@ -240,7 +240,7 @@ The live app is an IntelliJ run on a MacBook. If the IDE closes or the laptop sl
 
 ## Found while fixing
 
-- **Fixed:** some transaction descriptions contained the full card number. New imports store only the last 4 digits, and V12 does the same to the stored ones, for good. Older backups still contain it.
+- **Fixed:** some transaction descriptions contained the full card number. New imports store only the last 4 digits, and V12 does the same to the stored ones, for good. The backups that contained it were deleted on 25 December, after a restore of a newer one was tested.
 - **Fixed:** in the spending report, the percentages stayed the same after changing a category or the month. The grouped column is now called "Rest", so it can't be confused with the Other category, and every category is listed with its amount.
 - **Open:** two corrections at the same moment that teach the same new shop can give one of them a 500.
 
@@ -253,7 +253,7 @@ The live app is an IntelliJ run on a MacBook. If the IDE closes or the laptop sl
 - I found no SQL built from user input and no raw HTML in the frontend code I read.
 - No private keys or real passwords in the git history. The config and key files are readable only by you.
 - The live app and database listen on localhost only. Tailscale shares the app with your tailnet, not the internet.
-- `npm audit` reports 0 known vulnerabilities. **Java dependencies were not scanned.**
+- `npm audit` reports 0 known vulnerabilities. Java dependencies were not scanned then. **Scanned on 25 December (OSV):** one hit in 99, CVE-2026-118028 in Tomcat 11.0.27, in a feature the app does not use; Spring Boot 4.2.1 fixes it.
 - A made-up or reused bank callback is rejected.
 
 ## Plan
