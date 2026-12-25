@@ -32,8 +32,8 @@ You need **Java 25 or newer** and **Docker** (running). Maven and Node are downl
 With no bank and no configuration:
 
 ```bash
-git clone https://github.com/diegoMorales31/myXpends.git
-cd myXpends
+git clone https://github.com/diegoMorales31/miPisto.git
+cd miPisto
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
@@ -42,8 +42,9 @@ cd myXpends
 3. Enter the **setup code** printed in the log (`enter this setup code: XXXX-XXXX`) and choose a password of at least
    12 characters.
 
-> Don't use the demo profile on a computer that already has your real data. The database is named after the project
-> folder, so even a second clone opens the same one, and the fake transactions would be mixed with yours.
+> Don't use the demo profile on a computer that already has your real data. Docker names the database after the
+> project folder, so another copy in a folder with the same name opens the same one, and the fake transactions would be
+> mixed with yours.
 
 ### Run it with your bank
 
