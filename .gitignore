@@ -33,9 +33,12 @@ build/
 ### VS Code ###
 .vscode/
 
-### Secrets (bank keys, local env) ###
+### Secrets (bank keys, certificates, local env) and database backups ###
 *.pem
-.env
+*.key
+*.p12
+.env*
+*.dump
 
 ### Local config with personal settings (app ID, key path, TLS password) ###
 config/application*.yml
@@ -46,3 +49,6 @@ config/application*.yml
 
 # Design reference images (kept locally, not in git)
 frontend/UI_IDEAS/
+
+# Screenshots of problems to fix; they can show real figures (kept locally, not in git)
+frontend/adjustments/

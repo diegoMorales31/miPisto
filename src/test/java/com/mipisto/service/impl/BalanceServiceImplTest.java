@@ -89,7 +89,8 @@ class BalanceServiceImplTest {
         when(client.getBalances(eq("uid-1"), any(), any(), any())).thenReturn(List.of(balance("CLBD", "1234.56"), balance("CLAV", "1200.00")));
         when(client.getBalances(eq("uid-2"), any(), any(), any())).thenThrow(new BankConnectionException("HTTP 429", null));
 
-        assertThat(service().refreshBalances(null)).isEqualTo(1);
+        assertThat(service().refreshBalances(null)).containsExactly(
+                "Banco Santander: the bank could not be reached. Try again later.");
         verify(accountRepository).updateBalance(1L, new BigDecimal("1200.00"), "EUR", NOW);
         verify(accountRepository, never()).updateBalance(eq(2L), any(), any(), any());
         verify(connectionRepository, never()).markExpired(anyLong());
@@ -98,7 +99,7 @@ class BalanceServiceImplTest {
     @Test
     void refreshDoesNothingWhenEnableBankingIsNotConfigured() {
         when(clientProvider.getIfAvailable()).thenReturn(null);
-        assertThat(service().refreshBalances(null)).isZero();
+        assertThat(service().refreshBalances(null)).isEmpty();
         verifyNoInteractions(accountRepository);
     }
 
@@ -155,7 +156,8 @@ class BalanceServiceImplTest {
                 .thenReturn(List.of(account));
         when(client.getBalances(eq("uid-1"), any(), any(), any())).thenThrow(new BankConnectionException("HTTP 401", "EXPIRED_SESSION", null));
 
-        assertThat(service().refreshBalances(null)).isZero();
+        assertThat(service().refreshBalances(null)).containsExactly(
+                "Banco Santander: bank access has expired. Reconnect your bank to keep syncing.");
         verify(connectionRepository).markExpired(7L);
     }
 }

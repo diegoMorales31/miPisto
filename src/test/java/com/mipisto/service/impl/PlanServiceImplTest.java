@@ -7,6 +7,7 @@ import com.mipisto.dto.PlanDto.PlanStatus;
 import com.mipisto.dto.PlanRequest;
 import com.mipisto.entity.SavingPlan;
 import com.mipisto.exception.PlanException;
+import com.mipisto.repository.BudgetSettingsRepository;
 import com.mipisto.repository.SavingPlanRepository;
 import com.mipisto.service.BalanceService;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,8 @@ class PlanServiceImplTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), MADRID);
     private final SavingPlanRepository repository = mock(SavingPlanRepository.class);
     private final BalanceService balanceService = mock(BalanceService.class);
-    private final PlanServiceImpl service = new PlanServiceImpl(repository, balanceService, clock);
+    private final PlanServiceImpl service = new PlanServiceImpl(repository, balanceService,
+            mock(BudgetSettingsRepository.class), clock);
 
     {
         noBalanceKnown();
@@ -120,7 +122,7 @@ class PlanServiceImplTest {
     @Test
     void createTrimsTheNameAndDefaultsSavedToZero() {
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
-        PlanDto dto = service.create(new PlanRequest("  New car  ", new BigDecimal("9000"), null, null));
+        PlanDto dto = service.create(new PlanRequest("  New car  ", new BigDecimal("9000"), null, null, null));
         assertThat(dto.name()).isEqualTo("New car");
         assertThat(dto.savedAmount()).isEqualByComparingTo("0");
     }
@@ -152,16 +154,16 @@ class PlanServiceImplTest {
     void createAndEditCountOnlyTheIncrease() {
         balance("1000.00", "600.00");
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
-        assertThatThrownBy(() -> service.create(new PlanRequest("Bike", new BigDecimal("800"), new BigDecimal("400.01"), null)))
+        assertThatThrownBy(() -> service.create(new PlanRequest("Bike", new BigDecimal("800"), new BigDecimal("400.01"), null, null)))
                 .hasMessageContaining("at most 400,00 € more");
-        assertThat(service.create(new PlanRequest("Bike", new BigDecimal("800"), new BigDecimal("400"), null)).savedAmount())
+        assertThat(service.create(new PlanRequest("Bike", new BigDecimal("800"), new BigDecimal("400"), null, null)).savedAmount())
                 .isEqualByComparingTo("400");
 
         SavingPlan p = plan("Japan", "5000", "600", null); // these 600 are part of the 600 set apart
         when(repository.findById(2L)).thenReturn(Optional.of(p));
-        assertThat(service.update(2L, new PlanRequest("Japan", new BigDecimal("5000"), new BigDecimal("1000"), null)).savedAmount())
+        assertThat(service.update(2L, new PlanRequest("Japan", new BigDecimal("5000"), new BigDecimal("1000"), null, null)).savedAmount())
                 .isEqualByComparingTo("1000");
-        assertThatThrownBy(() -> service.update(2L, new PlanRequest("Japan", new BigDecimal("5000"), new BigDecimal("1400.01"), null)))
+        assertThatThrownBy(() -> service.update(2L, new PlanRequest("Japan", new BigDecimal("5000"), new BigDecimal("1400.01"), null, null)))
                 .isInstanceOf(PlanException.class);
     }
 

@@ -260,15 +260,22 @@ public class EnableBankingClient {
         return m.find() ? m.group(1) : null;
     }
 
+    /**
+     * What Enable Banking answered never reaches the message, the log or the cause: the body can hold bank
+     * data, and it means nothing to the user. The HTTP status and the error code are enough to look it up.
+     */
     private static <T> T call(String action, Supplier<T> request) {
         try {
             return request.get();
         } catch (RestClientResponseException e) {
-            String body = e.getResponseBodyAsString();
-            throw new BankConnectionException("Enable Banking could not " + action + " (HTTP "
-                    + e.getStatusCode().value() + "): " + body, errorCode(body), e.getStatusCode().value(), e);
+            String code = errorCode(e.getResponseBodyAsString());
+            int status = e.getStatusCode().value();
+            throw new BankConnectionException("Enable Banking could not " + action + " (HTTP " + status
+                    + (code != null ? ", " + code : "") + "). Try again later.", code, status, null);
         } catch (RestClientException e) {
-            throw new BankConnectionException("Enable Banking could not " + action + ": " + e.getMessage(), e);
+            log.warn("Enable Banking could not {}: {}", action, e.getMostSpecificCause().getClass().getSimpleName());
+            throw new BankConnectionException("Enable Banking could not " + action
+                    + ": it did not answer, or the answer could not be read. Try again later.");
         }
     }
 }

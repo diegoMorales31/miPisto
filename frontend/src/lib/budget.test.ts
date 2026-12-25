@@ -52,11 +52,11 @@ describe('averageHint', () => {
 })
 
 describe('categoryLine', () => {
-  it('shows what is left, what is over, or that there is no budget', () => {
+  it('shows what is left, what is over, or that there is no limit', () => {
     expect(plain(categoryLine(cat({})))).toBe('60,00 € left · 40,00 € of 100,00 €')
     expect(plain(categoryLine(cat({ spent: 130, status: 'OVER' })))).toBe('30,00 € over · 130,00 € of 100,00 €')
-    expect(plain(categoryLine(cat({ planned: null, limit: null, status: 'NO_BUDGET' })))).toBe('40,00 € spent · no budget')
-    expect(categoryLine(cat({ planned: null, limit: null, spent: 0, status: 'NO_BUDGET' }))).toBe('No budget')
+    expect(plain(categoryLine(cat({ planned: null, limit: null, status: 'NO_BUDGET' })))).toBe('40,00 € spent · no limit set')
+    expect(categoryLine(cat({ planned: null, limit: null, spent: 0, status: 'NO_BUDGET' }))).toBe('No limit set')
   })
 })
 

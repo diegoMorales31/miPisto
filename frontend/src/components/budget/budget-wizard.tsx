@@ -254,7 +254,7 @@ function SummaryStep({ budget, onBack, onDone }: { budget: Budget; onBack: () =>
         ))}
         <div className="flex justify-between border-t pt-2 font-medium">
           <dt className="flex items-center gap-0.5">Left unassigned<InfoHint label="left unassigned" equation={unassignedEquation(budget)} /></dt>
-          <dd className={cn('tabular', short && 'text-destructive')}>{budget.unassigned === null ? '—' : <Money amount={budget.unassigned} />}</dd>
+          <dd className={cn('tabular', short && 'text-destructive')}>{budget.unassigned === null ? '—' : <Money amount={budget.unassigned} dimCents={!short} />}</dd>
         </div>
       </dl>
       <p className={cn('text-sm text-muted-foreground', short && 'text-destructive')}>{unassignedLine(budget)}</p>

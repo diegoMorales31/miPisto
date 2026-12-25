@@ -1,6 +1,5 @@
 package com.mipisto.integration.enablebanking;
 
-import com.mipisto.dto.ImportedTransaction;
 import com.mipisto.dto.SourceResult;
 import com.mipisto.entity.BankAccount;
 import com.mipisto.entity.BankConnection;
@@ -34,6 +33,11 @@ public class EnableBankingTransactionSource implements TransactionSource {
 
     private static final Logger log = LoggerFactory.getLogger(EnableBankingTransactionSource.class);
 
+    /** The furthest back a sync reads; banks commonly give no more without a new login. */
+    static final int MAX_DAYS = 90;
+    /** Days read again before the last sync, because banks book some transactions late. */
+    static final int OVERLAP_DAYS = 10;
+
     private static final String EXPIRED_REASON = new BankConnectionException("", "EXPIRED_SESSION", null).userReason();
 
     private final EnableBankingClient client;
@@ -56,7 +60,7 @@ public class EnableBankingTransactionSource implements TransactionSource {
 
     @Override
     public SourceResult fetchTransactions(LocalDate from, LocalDate to, PsuContext psu) {
-        List<ImportedTransaction> result = new ArrayList<>();
+        List<SourceResult.Batch> batches = new ArrayList<>();
         // One line per bank, even when several of its accounts fail for the same reason.
         Set<String> problems = new LinkedHashSet<>();
         Instant now = clock.instant();
@@ -70,10 +74,21 @@ public class EnableBankingTransactionSource implements TransactionSource {
             String accountKey = account.getIdentificationHash() != null ? account.getIdentificationHash() : account.getUid();
             try {
                 BankConnection connection = account.getConnection();
-                var transactions = client.getTransactions(account.getUid(), from, to,
+                var transactions = client.getTransactions(account.getUid(), startDate(account, from, to), to,
                         connection.getAspspName(), connection.getAspspCountry(), psu);
                 log.info("Enable Banking account {}: {} transactions received", account.getIbanMasked(), transactions.size());
-                result.addAll(EnableBankingTransactionMapper.map(accountKey, transactions));
+                var mapped = EnableBankingTransactionMapper.map(accountKey, transactions);
+                if (mapped.unreadable() > 0) {
+                    log.warn("Enable Banking account {}: {} unreadable transaction(s) skipped",
+                            account.getIbanMasked(), mapped.unreadable());
+                    problems.add(connection.getAspspName() + ": " + SourceResult.skippedMessage(mapped.unreadable()));
+                }
+                LocalDate oldest = to.minusDays(MAX_DAYS);
+                if (account.getLastSyncedOn() != null && account.getLastSyncedOn().isBefore(oldest)) {
+                    problems.add(connection.getAspspName() + ": transactions between " + account.getLastSyncedOn()
+                            + " and " + oldest + " may be missing, because the last sync was too long ago.");
+                }
+                batches.add(new SourceResult.Batch(account.getId(), connection.getAspspName(), mapped.transactions()));
             } catch (BankConnectionException e) {
                 log.error("Enable Banking account {}: {}", account.getIbanMasked(), e.getMessage());
                 if (e.isSessionGone()) {
@@ -85,6 +100,19 @@ public class EnableBankingTransactionSource implements TransactionSource {
                 problems.add(account.getConnection().getAspspName() + ": " + e.userReason());
             }
         }
-        return new SourceResult(result, List.copyOf(problems));
+        return new SourceResult(batches, List.copyOf(problems));
+    }
+
+    @Override
+    public void stored(SourceResult.Batch batch, LocalDate to) {
+        accountRepository.markSynced(batch.accountId(), to);
+    }
+
+    /** {@code from}, or earlier when the account was last read before that; never beyond {@link #MAX_DAYS}. */
+    private static LocalDate startDate(BankAccount account, LocalDate from, LocalDate to) {
+        LocalDate oldest = to.minusDays(MAX_DAYS);
+        LocalDate needed = account.getLastSyncedOn() == null ? oldest : account.getLastSyncedOn().minusDays(OVERLAP_DAYS);
+        LocalDate start = needed.isBefore(from) ? needed : from;
+        return start.isBefore(oldest) ? oldest : start;
     }
 }

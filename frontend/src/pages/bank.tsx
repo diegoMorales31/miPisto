@@ -26,6 +26,8 @@ function useCallbackMessage() {
       toast.success('Bank connected', {
         description: `${connected} account(s) linked, ${imported} new transaction(s) imported.`,
       })
+      const notice = params.get('notice')
+      if (notice) toast.warning('Not everything could be updated', { description: notice, duration: 10_000 })
     }
     setParams({}, { replace: true })
   }, [params, setParams])

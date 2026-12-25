@@ -16,7 +16,6 @@ public record TransactionDto(
         Long categoryId,
         String categoryName,
         String categoryColor,
-        boolean countsAsSpending,
         boolean manuallyCategorized) {
 
     public static TransactionDto from(Transaction t) {
@@ -31,7 +30,6 @@ public record TransactionDto(
                 c == null ? null : c.getId(),
                 c == null ? null : c.getName(),
                 c == null ? null : c.getColor(),
-                c == null || c.isCountsAsSpending(),
                 t.isCategoryManuallySet());
     }
 

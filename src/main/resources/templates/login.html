@@ -9,7 +9,9 @@
 
     <p class="note ok" th:if="${message}" th:text="${message}">Account created.</p>
     <p class="note ok" th:if="${param.logout}">You are signed out.</p>
-    <p class="note bad" th:if="${param.error}" role="alert">Wrong username or password.</p>
+    <p class="note bad" th:if="${wait > 0}" role="alert"
+       th:text="|Too many wrong passwords. Try again in ${wait} seconds.|">Too many wrong passwords.</p>
+    <p class="note bad" th:if="${param.error != null and wait == 0}" role="alert">Wrong username or password.</p>
 
     <div class="card">
         <form method="post" th:action="@{/login}">

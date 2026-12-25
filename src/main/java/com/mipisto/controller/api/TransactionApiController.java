@@ -1,9 +1,9 @@
 package com.mipisto.controller.api;
 
+import com.mipisto.dto.CategoryChangeDto;
 import com.mipisto.dto.MonthSummaryDto;
 import com.mipisto.dto.MonthTransactionsDto;
 import com.mipisto.dto.SyncResultDto;
-import com.mipisto.dto.TransactionDto;
 import com.mipisto.dto.UpdateCategoryRequest;
 import com.mipisto.integration.PsuContext;
 import com.mipisto.service.SyncReason;
@@ -12,6 +12,7 @@ import com.mipisto.service.TransactionSyncService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,8 +48,14 @@ public class TransactionApiController {
     }
 
     @PutMapping("/transactions/{id}/category")
-    public TransactionDto updateCategory(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest request) {
+    public CategoryChangeDto updateCategory(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest request) {
         return transactionService.updateCategory(id, request.categoryId());
+    }
+
+    @PostMapping("/transactions/category-changes/{undoId}/undo")
+    public ResponseEntity<Void> undoCategoryChange(@PathVariable String undoId) {
+        transactionService.undoCategoryChange(undoId);
+        return ResponseEntity.noContent().build();
     }
 
     /** Chart data for the overview. */

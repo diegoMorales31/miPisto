@@ -1,5 +1,6 @@
 package com.mipisto;
 
+import com.mipisto.service.SetupCode;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,8 @@ class SecurityIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private SetupCode setupCode;
 
     @Test
     @Order(1)
@@ -55,7 +58,7 @@ class SecurityIntegrationTest {
         mvc.perform(post("/setup").param("username", "owner").param("password", PASSWORD)
                         .param("confirmPassword", PASSWORD))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/setup").with(csrf()).param("username", "owner").param("password", "short")
+        mvc.perform(post("/setup").with(csrf()).param("code", setupCode.value()).param("username", "owner").param("password", "short")
                         .param("confirmPassword", "short"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("at least 12")));
@@ -64,11 +67,11 @@ class SecurityIntegrationTest {
     @Test
     @Order(3)
     void setupCreatesAccountOnceThenCloses() throws Exception {
-        mvc.perform(post("/setup").with(csrf()).param("username", "owner").param("password", PASSWORD)
+        mvc.perform(post("/setup").with(csrf()).param("code", setupCode.value()).param("username", "owner").param("password", PASSWORD)
                         .param("confirmPassword", PASSWORD))
                 .andExpect(redirectedUrl("/login"));
         mvc.perform(get("/setup")).andExpect(redirectedUrl("/login"));
-        mvc.perform(post("/setup").with(csrf()).param("username", "intruder").param("password", PASSWORD)
+        mvc.perform(post("/setup").with(csrf()).param("code", setupCode.value()).param("username", "intruder").param("password", PASSWORD)
                         .param("confirmPassword", PASSWORD))
                 .andExpect(redirectedUrl("/login"));
     }

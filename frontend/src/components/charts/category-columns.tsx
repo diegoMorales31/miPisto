@@ -1,35 +1,16 @@
 import { pastel } from '@/lib/colors'
-import type { Plugin } from 'chart.js'
 import { Bar } from 'react-chartjs-2'
-import { categorySlices, percentages } from '@/lib/chart-data'
+import { categoryColumns, percentages } from '@/lib/chart-data'
 import { formatMoney } from '@/lib/format'
 import type { CategoryTotal } from '@/lib/types'
 import { useChartTheme } from './chart-theme'
+import { percentLabels } from './percent-labels'
 
 /** How far category colours are mixed towards white: the same softening as the category dots. */
 const CATEGORY_SOFTEN = 0.3
 
-/** Columns shown at most; the rest is folded into "Other", as in the mockup's five columns. */
+/** Columns shown at most, as in the mockup; the smallest categories share the last one, "Rest". */
 const MAX_COLUMNS = 5
-
-/** Writes each category's share above its column (Chart.js has no built-in value labels). */
-const percentLabels = (labels: string[], color: string, font: string): Plugin<'bar'> => ({
-  id: 'percentLabels',
-  afterDatasetsDraw(chart) {
-    const track = chart.getDatasetMeta(0)
-    const { ctx } = chart
-    ctx.save()
-    ctx.fillStyle = color
-    ctx.font = `500 12px ${font}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'top'
-    track.data.forEach((bar, i) => {
-      const { x, y } = bar.getProps(['x', 'y'], true)
-      ctx.fillText(labels[i], x, y + 10)
-    })
-    ctx.restore()
-  },
-})
 
 /**
  * "Spending report": one rounded column per category, a soft track behind it, filled to its share of
@@ -38,10 +19,12 @@ const percentLabels = (labels: string[], color: string, font: string): Plugin<'b
  */
 export function CategoryColumns({ categories }: { categories: CategoryTotal[] }) {
   const theme = useChartTheme()
-  const slices = categorySlices(categories, MAX_COLUMNS)
+  const slices = categoryColumns(categories, MAX_COLUMNS)
   const shares = percentages(slices.map((s) => s.amount))
-  // Each category in its own colour, softened like its dot elsewhere; "Other" is a mix, so it stays neutral.
-  const colors = slices.map((s) => (s.name === 'Other' ? theme.neutral : pastel(s.color, CATEGORY_SOFTEN)))
+  // Each category in its own colour, softened like its dot elsewhere; "Rest" is a mix, so it stays neutral.
+  const colors = slices.map((s) => (s.folded ? theme.neutral : pastel(s.color, CATEGORY_SOFTEN)))
+  // Below the chart every category has its own line; those inside "Rest" carry the colour of that column.
+  const lines = slices.flatMap((s, i) => (s.folded ?? [s]).map((c) => ({ ...c, dot: colors[i], inRest: !!s.folded })))
   // Leave room under the label inside the track: the fill never reaches the very top.
   const fill = shares.map((p) => Math.max(p * 0.8, p > 0 ? 6 : 0))
 
@@ -90,18 +73,20 @@ export function CategoryColumns({ categories }: { categories: CategoryTotal[] })
               },
               y: { display: false, min: 0, max: 100 },
             },
-            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            plugins: { legend: { display: false }, tooltip: { enabled: false },
+              percentLabels: { labels: shares.map((p) => `${p}%`), color: theme.text, font: theme.font.family },
+            },
           }}
-          plugins={[percentLabels(shares.map((p) => `${p}%`), theme.text, theme.font.family)]}
+          plugins={[percentLabels]}
         />
       </div>
       {/* Compact legend: the share is already on each column, so name and amount only, two per row. */}
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:gap-x-4 sm:text-sm">
-        {slices.map((s, i) => (
-          <li key={s.categoryId ?? s.name} className="flex min-w-0 items-center gap-1.5" title={`${s.name}: ${shares[i]}%`}>
-            <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] ring-1 ring-foreground/10" style={{ backgroundColor: colors[i] }} />
-            <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            <span className="shrink-0 font-medium tabular">{formatMoney(s.amount)}</span>
+        {lines.map((c) => (
+          <li key={c.categoryId ?? c.name} className="flex min-w-0 items-center gap-1.5" title={c.inRest ? `${c.name}: part of Rest` : c.name}>
+            <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] ring-1 ring-foreground/10" style={{ backgroundColor: c.dot }} />
+            <span className="min-w-0 flex-1 truncate">{c.name}</span>
+            <span className="shrink-0 font-medium tabular">{formatMoney(c.amount)}</span>
           </li>
         ))}
       </ul>

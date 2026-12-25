@@ -89,7 +89,7 @@ class V8ContentBasedTransactionIdsTest {
         // The bank now lists it in another position of the day.
         var fromBank = EnableBankingTransactionMapper.map(ACC, List.of(new ApiTransaction("2026-12-14.3", null,
                 new ApiTransaction.Amount("6.10", "EUR"), "DBIT", "BOOK", DEC_14, null, null, null, null,
-                List.of("PAGO MOVIL EN EL CRUCE"), null, null)));
+                List.of("PAGO MOVIL EN EL CRUCE"), null, null))).transactions();
 
         assertThat(externalIds().get(1L)).isEqualTo(fromBank.getFirst().externalId());
     }

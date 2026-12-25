@@ -35,6 +35,15 @@ class BankCallbackTest {
     }
 
     @Test
+    void problemsInTheFirstSyncAreShownToo() {
+        when(service.completeConnection("code", "state", null, null)).thenReturn(1);
+        when(sync.sync(org.mockito.ArgumentMatchers.eq(SyncReason.AFTER_CONNECT), any()))
+                .thenReturn(new com.mipisto.dto.SyncResultDto(3, java.util.List.of("Bank: 1 skipped.")));
+        assertThat(controller(service).callback("code", "state", null, null, new org.springframework.mock.web.MockHttpServletRequest()))
+                .isEqualTo("redirect:/bank?connected=1&imported=3&notice=Bank%3A%201%20skipped.");
+    }
+
+    @Test
     void failureMessageIsEncodedForTheUrl() {
         when(service.completeConnection(any(), any(), any(), any()))
                 .thenThrow(new BankConnectionException("Bank said: {\"error\":\"denied\"} & stop"));

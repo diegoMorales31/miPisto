@@ -14,6 +14,7 @@ import com.mipisto.repository.BankConnectionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.net.URI;
 import java.time.Clock;
@@ -43,7 +44,8 @@ class BankConnectionServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new BankConnectionServiceImpl(client, properties, repository, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new BankConnectionServiceImpl(client, properties, repository,
+                TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneOffset.UTC));
         when(client.getAspsps("ES")).thenReturn(List.of(
                 new AspspDto("Mock ASPSP", "ES", List.of("personal", "business"), 15552000L, false, null),
                 new AspspDto("Business Only", "ES", List.of("business"), null, false, null)));
@@ -95,8 +97,8 @@ class BankConnectionServiceImplTest {
         BankConnection pending = new BankConnection("Mock ASPSP", "ES", "s1");
         when(repository.findByState("s1")).thenReturn(Optional.of(pending));
 
-        assertThatThrownBy(() -> service.completeConnection(null, "s1", "access_denied", "Cancelled by user"))
-                .hasMessageContaining("Cancelled by user");
+        assertThatThrownBy(() -> service.completeConnection(null, "s1", "access_denied", "Text from the address"))
+                .hasMessage("The bank login was cancelled or refused. Start again when you are ready.");
         assertThat(pending.getStatus()).isEqualTo(ConnectionStatus.FAILED);
     }
 

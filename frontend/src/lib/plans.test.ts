@@ -5,7 +5,7 @@ import type { Plan } from './types'
 const plain = (s: string) => s.replace(/[  ]/g, ' ')
 const plan = (p: Partial<Plan>): Plan => ({
   id: 1, name: 'Japan', targetAmount: 5000, savedAmount: 3200, dueDate: '2027-06-15', progress: 64,
-  remaining: 1800, daysLeft: 187, monthlyNeeded: 257.15, status: 'ACTIVE', ...p,
+  remaining: 1800, daysLeft: 187, monthlyNeeded: 257.15, status: 'ACTIVE', version: 0, ...p,
 })
 
 describe('parseAmount', () => {

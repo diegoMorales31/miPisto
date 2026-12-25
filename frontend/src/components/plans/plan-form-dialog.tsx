@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -23,8 +23,18 @@ export function PlanFormDialog({ open, onOpenChange, plan }: { open: boolean; on
   const [due, setDue] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  // Filled once per opening: a refresh in the background must not replace what is being typed.
+  const filled = useRef(false)
+  const [version, setVersion] = useState<number>()
+
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      filled.current = false
+      return
+    }
+    if (filled.current) return
+    filled.current = true
+    setVersion(plan?.version)
     setName(plan?.name ?? '')
     setTarget(plan ? toText(plan.targetAmount) : '')
     setSaved(plan ? toText(plan.savedAmount) : '')
@@ -42,7 +52,7 @@ export function PlanFormDialog({ open, onOpenChange, plan }: { open: boolean; on
     if (maxForThisPlan !== null && funds && savedAmount > maxForThisPlan + 1e-9) return setError(overBalanceMessage(funds))
     setError(null)
     save.mutate(
-      { id: plan?.id, input: { name: name.trim(), targetAmount, savedAmount, dueDate: due || null } },
+      { id: plan?.id, input: { name: name.trim(), targetAmount, savedAmount, dueDate: due || null, version } },
       { onSuccess: () => onOpenChange(false), onError: (err) => setError(err.message) },
     )
   }

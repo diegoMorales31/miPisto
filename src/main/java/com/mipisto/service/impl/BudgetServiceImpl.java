@@ -5,6 +5,7 @@ import com.mipisto.dto.CategoryBudgetDto;
 import com.mipisto.dto.CategoryBudgetDto.Status;
 import com.mipisto.dto.FixedExpenseDto;
 import com.mipisto.dto.FixedExpenseRequest;
+import com.mipisto.dto.MonthSummaryDto.CategoryTotal;
 import com.mipisto.entity.BudgetSettings;
 import com.mipisto.entity.Category;
 import com.mipisto.entity.CategoryBudget;
@@ -26,14 +27,13 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Spending is counted as on the overview: money out in categories that count as spending. A category's
+ * Spending is counted as on the overview (see MonthlyTotals): refunds reduce their category. A category's
  * plan is its fixed expenses plus its limit, and its spending includes those fixed payments as they
  * arrive from the bank, so nothing is counted twice.
  */
@@ -73,32 +73,12 @@ public class BudgetServiceImpl implements BudgetService {
         List<Transaction> transactions = transactionRepository
                 .findByBookingDateBetweenOrderByBookingDateDescIdDesc(first.atDay(1), month.atEndOfMonth());
 
-        Map<Long, BigDecimal> spentNow = new HashMap<>();
-        Map<Long, BigDecimal> spentBefore = new HashMap<>();
-        BigDecimal spent = BigDecimal.ZERO;
-        BigDecimal incomeBefore = BigDecimal.ZERO;
-        for (Transaction t : transactions) {
-            boolean current = YearMonth.from(t.getBookingDate()).equals(month);
-            if (t.getAmount().signum() > 0) {
-                if (!current) {
-                    incomeBefore = incomeBefore.add(t.getAmount());
-                }
-                continue;
-            }
-            Category c = t.getCategory();
-            if (c != null && !c.isCountsAsSpending()) {
-                continue;
-            }
-            BigDecimal out = t.getAmount().negate();
-            if (current) {
-                spent = spent.add(out);
-                if (c != null) {
-                    spentNow.merge(c.getId(), out, BigDecimal::add);
-                }
-            } else if (c != null) {
-                spentBefore.merge(c.getId(), out, BigDecimal::add);
-            }
-        }
+        Map<Boolean, List<Transaction>> thisMonthOrBefore = transactions.stream()
+                .collect(Collectors.partitioningBy(t -> YearMonth.from(t.getBookingDate()).equals(month)));
+        MonthlyTotals now = MonthlyTotals.of(thisMonthOrBefore.get(true));
+        MonthlyTotals before = MonthlyTotals.of(thisMonthOrBefore.get(false));
+        Map<Long, BigDecimal> spentNow = perCategory(now);
+        Map<Long, BigDecimal> spentBefore = perCategory(before);
 
         List<FixedExpense> fixedExpenses = fixedExpenseRepository.findAllByOrderByAmountDescNameAsc();
         Map<Long, BigDecimal> fixedByCategory = fixedExpenses.stream()
@@ -110,10 +90,10 @@ public class BudgetServiceImpl implements BudgetService {
                 .collect(Collectors.toMap(CategoryBudget::getCategoryId, CategoryBudget::getMonthlyLimit));
 
         List<CategoryBudgetDto> categories = categoryRepository.findAllByOrderByNameAsc().stream()
-                .filter(Category::isCountsAsSpending)
+                .filter(Category::isSpending)
                 .map(c -> category(c, limits.get(c.getId()), fixedByCategory.get(c.getId()),
                         spentNow.getOrDefault(c.getId(), BigDecimal.ZERO),
-                        average(spentBefore.getOrDefault(c.getId(), BigDecimal.ZERO))))
+                        average(spentBefore.getOrDefault(c.getId(), BigDecimal.ZERO).max(BigDecimal.ZERO))))
                 .sorted(Comparator.comparing((CategoryBudgetDto c) -> c.planned() == null)
                         .thenComparing(CategoryBudgetDto::planned, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(CategoryBudgetDto::name))
@@ -124,8 +104,8 @@ public class BudgetServiceImpl implements BudgetService {
         BigDecimal planned = fixedTotal.add(limitsTotal);
         BigDecimal expectedIncome = settings().getExpectedIncome();
 
-        return new BudgetDto(month, expectedIncome, average(incomeBefore), fixedTotal, limitsTotal, planned,
-                expectedIncome == null ? null : expectedIncome.subtract(planned), spent, categories,
+        return new BudgetDto(month, expectedIncome, average(before.income()), fixedTotal, limitsTotal, planned,
+                expectedIncome == null ? null : expectedIncome.subtract(planned), now.spent(), categories,
                 fixedExpenses.stream().map(FixedExpenseDto::from).toList());
     }
 
@@ -135,7 +115,7 @@ public class BudgetServiceImpl implements BudgetService {
         BigDecimal planned = limit == null && fixed == null ? null
                 : fixedAmount.add(limit == null ? BigDecimal.ZERO : limit);
         Integer percent = planned == null || planned.signum() == 0 ? null
-                : spent.multiply(HUNDRED).divide(planned, 0, RoundingMode.FLOOR).intValue();
+                : spent.multiply(HUNDRED).divide(planned, 0, RoundingMode.FLOOR).max(BigDecimal.ZERO).intValue();
         Status status;
         if (planned == null) {
             status = Status.NO_BUDGET;
@@ -205,7 +185,7 @@ public class BudgetServiceImpl implements BudgetService {
     private Category spendingCategory(Long categoryId) {
         Category c = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", categoryId));
-        if (!c.isCountsAsSpending()) {
+        if (!c.isSpending()) {
             throw new BudgetException(c.getName() + " is not a spending category, so it has no budget.");
         }
         return c;
@@ -213,6 +193,11 @@ public class BudgetServiceImpl implements BudgetService {
 
     private FixedExpense fixedExpense(Long id) {
         return fixedExpenseRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Fixed expense", id));
+    }
+
+    private static Map<Long, BigDecimal> perCategory(MonthlyTotals totals) {
+        return totals.byCategory().stream().filter(c -> c.categoryId() != null)
+                .collect(Collectors.toMap(CategoryTotal::categoryId, CategoryTotal::amount));
     }
 
     private static BigDecimal average(BigDecimal total) {

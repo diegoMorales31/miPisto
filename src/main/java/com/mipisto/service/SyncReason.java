@@ -1,8 +1,8 @@
 package com.mipisto.service;
 
 /**
- * Why a sync runs, which decides how far back it looks and whether the user is present. The one place
- * these windows are defined.
+ * Why a sync runs, which decides how far back it looks at least and whether the user is present. A source
+ * goes back further by itself when an account was last read before that.
  *
  * <p>User present means the user started the sync from their browser: the bank reads carry PSU headers and
  * do not count against the few background reads per day banks allow under PSD2. Background syncs must not

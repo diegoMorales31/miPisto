@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { MinusCircleIcon } from 'lucide-react'
 import { createElement } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { categoryChangeMessage } from '@/lib/categories'
 import type {
   BalanceSummary,
   Bank,
@@ -11,6 +12,8 @@ import type {
   BankOverview,
   Budget,
   Category,
+  CategoryChange,
+  CategoryRule,
   FixedExpense,
   FixedExpenseInput,
   MonthSummary,
@@ -19,7 +22,6 @@ import type {
   PlanFunds,
   PlanInput,
   SyncResult,
-  Transaction,
   YearMonth,
 } from '@/lib/types'
 
@@ -63,18 +65,55 @@ export const useMe = () =>
     staleTime: Infinity,
   })
 
-/** Changing one category also re-applies the learnt rule to other transactions, so refresh every month. */
-export function useUpdateCategory() {
+export function useSignOutOtherDevices() {
+  return useMutation({
+    mutationFn: () => api.post<void>('/api/account/sign-out-others'),
+    onSuccess: () => toast.success('Your other devices are signed out'),
+    onError: (e: Error) => toast.error('Could not sign out the other devices', { description: e.message }),
+  })
+}
+
+/** Everything that depends on how transactions are sorted, in every month. */
+function refreshCategories(client: QueryClient) {
+  for (const key of ['transactions', 'summary', 'budget', 'rules']) client.invalidateQueries({ queryKey: [key] })
+}
+
+export const useRules = () =>
+  useQuery({ queryKey: ['rules'], queryFn: () => api.get<CategoryRule[]>('/api/rules') })
+
+export function useDeleteRule() {
   const client = useQueryClient()
   return useMutation({
+    mutationFn: (rule: CategoryRule) => api.delete(`/api/rules/${rule.id}`),
+    onSuccess: () => {
+      toast.success('Rule deleted')
+      refreshCategories(client)
+    },
+    onError: (e: Error) => toast.error('Could not delete the rule', { description: e.message }),
+  })
+}
+
+/** Changing one category also applies to similar transactions; the message says how many and offers Undo. */
+export function useUpdateCategory() {
+  const client = useQueryClient()
+  const undo = useMutation({
+    mutationFn: (undoId: string) => api.post<void>(`/api/transactions/category-changes/${undoId}/undo`),
+    onSuccess: () => {
+      toast.success('Change undone')
+      refreshCategories(client)
+    },
+    onError: (e: Error) => toast.error('Could not undo the change', { description: e.message }),
+  })
+  return useMutation({
     mutationFn: ({ id, categoryId }: { id: number; categoryId: number }) =>
-      api.put<Transaction>(`/api/transactions/${id}/category`, { categoryId }),
-    onSuccess: (t) => {
-      toast.success(`Moved to ${t.categoryName}`, {
-        description: 'Similar transactions will be sorted the same way from now on.',
+      api.put<CategoryChange>(`/api/transactions/${id}/category`, { categoryId }),
+    onSuccess: (change) => {
+      toast.success(`Moved to ${change.transaction.categoryName}`, {
+        description: categoryChangeMessage(change),
+        duration: 10_000,
+        action: { label: 'Undo', onClick: () => undo.mutate(change.undoId) },
       })
-      client.invalidateQueries({ queryKey: ['transactions'] })
-      client.invalidateQueries({ queryKey: ['summary'] })
+      refreshCategories(client)
     },
     onError: (e: Error) => toast.error('Could not change the category', { description: e.message }),
   })
@@ -99,7 +138,7 @@ export function useSync() {
       client.invalidateQueries()
       if (problems.length > 0) {
         const needsReconnect = problems.some((p) => p.includes('Reconnect'))
-        toast.error(imported > 0 ? `${newTransactions(imported)}, but not everything could be updated` : 'Your bank could not be updated', {
+        toast.error(imported > 0 ? `${newTransactions(imported)}, but not everything could be updated` : 'Not everything could be updated', {
           description: problems.join(' '),
           duration: 10_000,
           action: needsReconnect ? { label: 'Reconnect', onClick: () => navigate('/bank') } : undefined,
@@ -154,6 +193,9 @@ export function useAutoSync() {
           duration: 10_000,
           action: { label: 'Reconnect', onClick: () => navigate('/bank') },
         })
+      } else if (problems.some((p) => p.includes('may be missing'))) {
+        // Said only once by the server, so it must not end up only in the console.
+        toast.warning('Some transactions may be missing', { description: problems.join(' '), duration: 10_000 })
       } else if (problems.length > 0) {
         console.warn('Sync on opening:', problems.join(' '))
       }
@@ -179,6 +221,8 @@ export function useSavePlan() {
       toast.success(id === undefined ? `Plan "${plan.name}" created` : 'Plan saved')
       client.invalidateQueries({ queryKey: ['plans'] })
     },
+    // Refused because it changed elsewhere: get the latest, for when the form is opened again.
+    onError: () => client.invalidateQueries({ queryKey: ['plans'] }),
   })
 }
 

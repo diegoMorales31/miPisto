@@ -64,14 +64,15 @@ public class BalanceServiceImpl implements BalanceService {
      * everything in one short transaction.
      */
     @Override
-    public int refreshBalances(PsuContext psu) {
+    public List<String> refreshBalances(PsuContext psu) {
         EnableBankingClient api = client.getIfAvailable();
         if (api == null) {
-            return 0;
+            return List.of();
         }
         Instant now = clock.instant();
         List<FetchedBalance> fetched = new ArrayList<>();
         Set<Long> expiredConnections = new LinkedHashSet<>();
+        Set<String> problems = new LinkedHashSet<>();
         for (BankAccount account : accountRepository
                 .findByConnectionStatusAndConnectionValidUntilAfter(ConnectionStatus.ACTIVE, now)) {
             try {
@@ -79,6 +80,7 @@ public class BalanceServiceImpl implements BalanceService {
                         account.getConnection().getAspspName(), account.getConnection().getAspspCountry(), psu));
                 if (best.isEmpty()) {
                     log.warn("Enable Banking account {}: no usable balance returned", account.getIbanMasked());
+                    problems.add(unreadable(account));
                     continue;
                 }
                 ApiBalance balance = best.get();
@@ -88,18 +90,24 @@ public class BalanceServiceImpl implements BalanceService {
                 // Keep the last known balance; one failing account must not hide the others.
                 log.error("Enable Banking account {}: could not refresh balance: {}",
                         account.getIbanMasked(), e.getMessage());
+                problems.add(account.getConnection().getAspspName() + ": " + e.userReason());
                 if (e.isSessionGone()) {
                     expiredConnections.add(account.getConnection().getId());
                 }
             } catch (NumberFormatException e) {
-                log.error("Enable Banking account {}: unreadable balance: {}", account.getIbanMasked(), e.getMessage());
+                log.error("Enable Banking account {}: unreadable balance", account.getIbanMasked());
+                problems.add(unreadable(account));
             }
         }
         transactions.executeWithoutResult(status -> {
             fetched.forEach(b -> accountRepository.updateBalance(b.accountId(), b.amount(), b.currency(), now));
             expiredConnections.forEach(connectionRepository::markExpired);
         });
-        return fetched.size();
+        return List.copyOf(problems);
+    }
+
+    private static String unreadable(BankAccount account) {
+        return account.getConnection().getAspspName() + ": the balance could not be read, so the last known one is kept.";
     }
 
     @Override

@@ -29,7 +29,7 @@ export function averageHint(average: number, what = 'spent'): string {
 
 /** The one line under a category's bar. */
 export function categoryLine(c: CategoryBudget): string {
-  if (c.planned === null) return c.spent > 0 ? `${formatMoney(c.spent)} spent · no budget` : 'No budget'
+  if (c.planned === null) return c.spent > 0 ? `${formatMoney(c.spent)} spent · no limit set` : 'No limit set'
   if (c.status === 'OVER') return `${formatMoney(c.spent - c.planned)} over · ${formatMoney(c.spent)} of ${formatMoney(c.planned)}`
   return `${formatMoney(c.planned - c.spent)} left · ${formatMoney(c.spent)} of ${formatMoney(c.planned)}`
 }
@@ -125,7 +125,7 @@ export function spentEquation(budget: Budget): Equation {
       : `${formatMoney(budget.spent)} ÷ (${formatMoney(budget.fixedTotal)} + ${formatMoney(budget.limitsTotal)}) = ${share}%`,
     note: share === null
       ? 'Nothing is planned yet, so there is nothing to compare with.'
-      : 'Spent is the money that went out this month in spending categories; Income and Transfers are left out.',
+      : 'Spent is the money that went out this month in spending categories, minus refunds; Income and Transfers are left out.',
   }
 }
 

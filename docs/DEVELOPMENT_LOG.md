@@ -20,7 +20,7 @@ The starting point was the first commit (`17d9a68`). It already had transaction 
 | `39d2d3b` | 11 Dec | Free-to-spend after plans; set-apart money limited to the balance |
 | `1c4a830` | 13 Dec | Sync failures reported; expired bank access detected; double balance fixed |
 
-The repository lives at `github.com/diegoMorales31/myXpends` (private).
+The repository lives at `github.com/diegoMorales31/miPisto` (public).
 
 ---
 
