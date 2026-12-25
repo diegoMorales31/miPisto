@@ -59,7 +59,7 @@ over my private [Tailscale](https://tailscale.com) network.
 - **Back up:** `scripts/backup.sh` saves the database to `~/.myxpends/backups`, readable only by you, and keeps the
   newest 30. It can run while the app is open; the database container must be running.
 - **Daily:** on this Mac, `~/Library/LaunchAgents/com.mipisto.backup.plist` runs it at 13:00, or when the Mac wakes up.
-  Docker must be running. Results are in `~/.myxpends/backup.log`. To stop it:
+  Docker must be running; if a backup fails, a window on the Mac says so. Results are in `~/.myxpends/backup.log`. To stop it:
   `launchctl bootout gui/$(id -u)/com.mipisto.backup`.
 - **Restore:** stop the app, then run `scripts/restore.sh <backup file>`. It asks for confirmation, backs up the current
   data first, and replaces everything or nothing.
